@@ -18,6 +18,9 @@ function clean(text: unknown, max = 80): string | null {
   return t || null
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const uuidOrNull = (v: unknown) => (typeof v === 'string' && UUID_RE.test(v) ? v : null)
+
 const clamp01 = (n: unknown) => Math.max(0, Math.min(1, Number(n) || 0))
 
 // Saves the Map Studio canvas AND keeps the `units` table in step with it,
@@ -32,6 +35,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!canvas_data || !Array.isArray(canvas_data.units)) return err('canvas_data.units is required', 400)
 
   const units = canvas_data.units as CanvasUnit[]
+  if (units.length > 2000) return err('Terlalu banyak unit (maks 2000)', 422)
 
   // Validate codes before touching the database.
   const bad = units.filter(u => !UNIT_CODE_RE.test(u.unit_code ?? '')).map(u => u.unit_code || '(kosong)')
@@ -48,6 +52,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   const supabase = await createClient()
+  const { data: visible } = await supabase.from('projects').select('id').eq('id', id).maybeSingle()
+  if (!visible) return err('Project not found', 404)
+
+  // Only accept assignment ids the caller can actually see (RLS scopes these to their org).
+  const wantedSubs = [...new Set(units.map(u => uuidOrNull(u.subcontractor_id)).filter(Boolean))] as string[]
+  const wantedTpls = [...new Set(units.map(u => uuidOrNull(u.spk_template_id)).filter(Boolean))] as string[]
+  const wantedSups = [...new Set(units.map(u => uuidOrNull(u.supervisor_id)).filter(Boolean))] as string[]
+  const [subsOk, tplsOk, supsOk, globals] = await Promise.all([
+    wantedSubs.length ? supabase.from('subcontractors').select('id').in('id', wantedSubs) : Promise.resolve({ data: [] }),
+    wantedTpls.length ? supabase.from('spk_templates').select('id').in('id', wantedTpls) : Promise.resolve({ data: [] }),
+    wantedSups.length ? supabase.from('users').select('id').in('id', wantedSups).eq('role', 'pengawas') : Promise.resolve({ data: [] }),
+    supabase.from('spk_templates').select('id, applicable_unit_types').eq('level', 'global').eq('is_archived', false).order('created_at', { ascending: true }),
+  ])
+  const idSet = (r: { data: unknown }) => new Set(((r.data ?? []) as { id: string }[]).map(x => x.id))
+  const okSubs = idSet(subsOk), okTpls = idSet(tplsOk), okSups = idSet(supsOk)
+  const defaultTemplateFor = (type: string): string | null =>
+    ((globals.data ?? []) as { id: string; applicable_unit_types: string[] }[]).find(t => t.applicable_unit_types.includes(type))?.id ?? null
+
   const { error: saveErr } = await supabase.from('projects').update({ canvas_data: stored }).eq('id', id)
   if (saveErr) return err(saveErr.message, 422)
 
@@ -58,6 +80,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     custom_label: clean(u.label),
     unit_type: UNIT_TYPES.has(u.unit_type) ? u.unit_type : 'house',
     urgency: URGENCIES.has(u.urgency ?? '') ? u.urgency! : 'normal',
+    assigned_subcontractor_id: okSubs.has(u.subcontractor_id ?? '') ? u.subcontractor_id! : null,
+    assigned_supervisor_id: okSups.has(u.supervisor_id ?? '') ? u.supervisor_id! : null,
+    // Unassigned buildable units fall back to the matching global SPK template.
+    spk_template_id: okTpls.has(u.spk_template_id ?? '')
+      ? u.spk_template_id!
+      : (['road', 'common_area', 'parking', 'facility', 'drainage', 'boundary'].includes(u.unit_type) ? null : defaultTemplateFor(UNIT_TYPES.has(u.unit_type) ? u.unit_type : 'house')),
     canvas_position: {
       x: clamp01(u.x), y: clamp01(u.y), width: clamp01(u.width), height: clamp01(u.height), rotation: 0,
     },
@@ -74,17 +102,55 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const removed = ((existing ?? []) as Array<{ id: string; unit_code: string }>).filter(r => !seen.has(r.unit_code))
   const kept: string[] = []
   if (removed.length) {
-    const { data: withHistory } = await supabase
-      .from('submissions').select('unit_id').in('unit_id', removed.map(r => r.id))
-    const historyIds = new Set(((withHistory ?? []) as Array<{ unit_id: string }>).map(s => s.unit_id))
+    const removedIds = removed.map(r => r.id)
+    const [{ data: withHistory }, { data: withAssign }] = await Promise.all([
+      supabase.from('submissions').select('unit_id').in('unit_id', removedIds),
+      supabase.from('unit_assignments').select('unit_id').in('unit_id', removedIds),
+    ])
+    // Units with submissions OR pengawas assignments are kept (assignments cascade-delete).
+    const historyIds = new Set([
+      ...((withHistory ?? []) as Array<{ unit_id: string }>).map(s => s.unit_id),
+      ...((withAssign ?? []) as Array<{ unit_id: string }>).map(s => s.unit_id),
+    ])
     const deletable = removed.filter(r => !historyIds.has(r.id)).map(r => r.id)
     kept.push(...removed.filter(r => historyIds.has(r.id)).map(r => r.unit_code))
-    if (deletable.length) await supabase.from('units').delete().in('id', deletable)
+    if (deletable.length) {
+      const { error: delErr } = await supabase.from('units').delete().in('id', deletable)
+      if (delErr) return err(`Peta tersimpan, tapi gagal menghapus unit lama: ${delErr.message}`, 422)
+    }
+  }
+
+  // ── Pengawas assignments: unit_assignments + project_members mirror the map ──
+  const { data: dbUnits } = await supabase
+    .from('units').select('id, unit_code, assigned_supervisor_id').eq('project_id', id)
+  const dbRows = (dbUnits ?? []) as Array<{ id: string; unit_code: string; assigned_supervisor_id: string | null }>
+  const wanted = dbRows.filter(r => r.assigned_supervisor_id)
+  if (dbRows.length) {
+    const ids = dbRows.map(r => r.id)
+    const { data: cur } = await supabase.from('unit_assignments').select('id, unit_id, user_id').in('unit_id', ids)
+    const stale = ((cur ?? []) as Array<{ id: string; unit_id: string; user_id: string }>).filter(a => {
+      const w = wanted.find(r => r.id === a.unit_id)
+      return !w || w.assigned_supervisor_id !== a.user_id
+    })
+    if (stale.length) await supabase.from('unit_assignments').delete().in('id', stale.map(a => a.id))
+  }
+  if (wanted.length) {
+    const { error: aErr } = await supabase.from('unit_assignments').upsert(
+      wanted.map(r => ({ unit_id: r.id, user_id: r.assigned_supervisor_id!, assigned_by: ctx.user.id })),
+      { onConflict: 'unit_id,user_id' }
+    )
+    if (aErr) return err(`Peta tersimpan, tapi penugasan pengawas gagal: ${aErr.message}`, 422)
+    const memberIds = [...new Set(wanted.map(r => r.assigned_supervisor_id!))]
+    const { error: mErr } = await supabase.from('project_members').upsert(
+      memberIds.map(uid => ({ project_id: id, user_id: uid, role: 'pengawas' })),
+      { onConflict: 'project_id,user_id', ignoreDuplicates: true }
+    )
+    if (mErr) return err(`Peta tersimpan, tapi keanggotaan proyek gagal: ${mErr.message}`, 422)
   }
 
   const { data: synced } = await supabase
     .from('units')
-    .select('id, unit_code, custom_label, urgency, status, progress_pct')
+    .select('id, unit_code, custom_label, urgency, status, progress_pct, assigned_subcontractor_id, assigned_supervisor_id, spk_template_id')
     .eq('project_id', id)
 
   return ok({ id, canvas_data: stored, units: synced ?? [], kept_with_history: kept })

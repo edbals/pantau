@@ -11,6 +11,9 @@ export interface DbUnitRow {
   urgency: 'normal' | 'high' | 'critical'
   status: 'not_started' | 'in_progress' | 'pending_review' | 'completed'
   progress_pct: number | string | null
+  assigned_subcontractor_id?: string | null
+  assigned_supervisor_id?: string | null
+  spk_template_id?: string | null
 }
 
 export interface CanvasData {
@@ -33,6 +36,9 @@ export function mergeDbUnits(canvas: CanvasUnit[], rows: DbUnitRow[] | null | un
       urgency: r.urgency ?? u.urgency,
       status: r.status,
       progress_pct: Number(r.progress_pct ?? 0),
+      subcontractor_id: r.assigned_subcontractor_id ?? u.subcontractor_id ?? null,
+      supervisor_id: r.assigned_supervisor_id ?? u.supervisor_id ?? null,
+      spk_template_id: r.spk_template_id ?? u.spk_template_id ?? null,
     }
   })
 }

@@ -50,7 +50,13 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
   const [gridPrefix, setGridPrefix] = useState('A')
   const [gridStart, setGridStart] = useState('1')
   const [subName, setSubName] = useState('')
-  const [subs, setSubs] = useState<{ name: string; color: string }[]>([])
+  interface Assignables {
+    subcontractors: { id: string; name: string; color_hex: string }[]
+    templates: { id: string; name: string; level: string; total_stages: number; total_subtasks: number; applicable_unit_types: string[] }[]
+    pengawas: { id: string; full_name: string }[]
+  }
+  const [assignables, setAssignables] = useState<Assignables>({ subcontractors: [], templates: [], pengawas: [] })
+  const [assignError, setAssignError] = useState<string | null>(null)
   const [unitCode, setUnitCode] = useState('')
   const [unitLabel, setUnitLabel] = useState('')
   const [aspect, setAspect] = useState(DEFAULT_ASPECT)
@@ -61,15 +67,24 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
 
   // Load project
   useEffect(() => {
-    fetch(`/api/v1/projects/${id}`)
-      .then(r => r.json())
-      .then(j => {
-        if (j.data) {
-          setProject({ name: j.data.name, project_code: j.data.project_code })
-          if (j.data.canvas_data?.units) setUnits(mergeDbUnits(j.data.canvas_data.units, j.data.units))
-          if (j.data.canvas_data?.aspect) setAspect(j.data.canvas_data.aspect)
+    Promise.all([
+      fetch(`/api/v1/projects/${id}`).then(r => r.json()),
+      fetch(`/api/v1/projects/${id}/assignables`).then(r => r.json()).catch(() => null),
+    ]).then(([j, a]) => {
+      const lists: Assignables | null = a?.data ?? null
+      if (lists) setAssignables(lists)
+      else setAssignError('Daftar subkon / SPK / pengawas gagal dimuat')
+      if (j.data) {
+        setProject({ name: j.data.name, project_code: j.data.project_code })
+        if (j.data.canvas_data?.units) {
+          const colors = new Map((lists?.subcontractors ?? []).map(sc => [sc.id, sc.color_hex]))
+          setUnits(mergeDbUnits(j.data.canvas_data.units, j.data.units).map(u =>
+            u.subcontractor_id && colors.has(u.subcontractor_id) ? { ...u, subcontractor_color: colors.get(u.subcontractor_id) } : u
+          ))
         }
-      })
+        if (j.data.canvas_data?.aspect) setAspect(j.data.canvas_data.aspect)
+      }
+    })
   }, [id])
 
   // Sync selected unit fields
@@ -219,10 +234,19 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     setTool('select')
   }
 
-  function addSub() {
-    if (!subName.trim()) return
-    const color = SUB_COLORS[subs.length % SUB_COLORS.length]
-    setSubs(prev => [...prev, { name: subName.trim(), color }])
+  async function addSub() {
+    const name = subName.trim()
+    if (!name) return
+    setAssignError(null)
+    const color = SUB_COLORS[assignables.subcontractors.length % SUB_COLORS.length]
+    const res = await fetch('/api/v1/subcontractors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, color_hex: color }),
+    })
+    const j = await res.json().catch(() => null)
+    if (!res.ok) { setAssignError(j?.error?.message ?? 'Gagal menambah subkon'); return }
+    setAssignables(a => ({ ...a, subcontractors: [...a.subcontractors, j.data] }))
     setSubName('')
   }
 
@@ -572,31 +596,58 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                     className="px-3 py-1.5 rounded text-[12px] font-semibold text-white"
                     style={{ background: 'var(--brand)' }}>+</button>
                 </div>
-                {subs.map((s, i) => (
-                  <button key={i} onClick={() => selected && updateSelected({ subcontractor_color: s.color })}
-                    className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[12px]"
-                    style={{
-                      background: selected?.subcontractor_color === s.color ? 'var(--bg-3)' : 'var(--bg-2)',
-                      border: `1px solid ${selected?.subcontractor_color === s.color ? s.color : 'var(--border)'}`,
-                      color: 'var(--t1)',
-                    }}>
-                    <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: s.color }} />
-                    {s.name}
-                  </button>
-                ))}
-                {subs.length === 0 && (
+                {assignError && <p className="text-[11px]" style={{ color: 'var(--red)' }}>{assignError}</p>}
+                {assignables.subcontractors.map(sc => {
+                  const on = selected?.subcontractor_id === sc.id
+                  return (
+                    <button key={sc.id} disabled={!selected}
+                      onClick={() => updateSelected({ subcontractor_id: on ? null : sc.id, subcontractor_color: on ? undefined : sc.color_hex })}
+                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[12px] disabled:opacity-50"
+                      style={{
+                        background: on ? 'var(--bg-3)' : 'var(--bg-2)',
+                        border: `1px solid ${on ? sc.color_hex : 'var(--border)'}`,
+                        color: 'var(--t1)',
+                      }}>
+                      <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: sc.color_hex }} />
+                      {sc.name}
+                    </button>
+                  )
+                })}
+                {assignables.subcontractors.length === 0 ? (
                   <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>
                     Tambahkan subkontraktor di atas
                   </p>
+                ) : !selected && (
+                  <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>Pilih unit di kanvas, lalu pilih subkon</p>
                 )}
               </div>
             )}
 
             {/* Tab: SPK */}
             {configTab === 'spk' && (
-              <div>
-                <p className="text-[11px] mb-3" style={{ color: 'var(--t3)' }}>
-                  Template SPK tersedia setelah dibuat di menu SPK.
+              <div className="space-y-2">
+                {assignables.templates.map(t => {
+                  const on = selected?.spk_template_id === t.id
+                  const fits = !selected || t.applicable_unit_types.includes(selected.unit_type)
+                  return (
+                    <button key={t.id} disabled={!selected}
+                      onClick={() => updateSelected({ spk_template_id: on ? null : t.id })}
+                      className="w-full text-left px-3 py-2 rounded-lg text-[12px] disabled:opacity-50"
+                      style={{
+                        background: on ? 'var(--bg-3)' : 'var(--bg-2)',
+                        border: `1px solid ${on ? 'var(--brand)' : 'var(--border)'}`,
+                        color: 'var(--t1)',
+                      }}>
+                      <span className="block font-medium">{t.name}</span>
+                      <span className="block text-[10px]" style={{ color: fits ? 'var(--t3)' : 'var(--amber)' }}>
+                        {t.total_stages} tahap · {t.total_subtasks} sub-tugas{fits ? '' : ' · tipe unit tidak cocok'}
+                      </span>
+                    </button>
+                  )
+                })}
+                {!selected && <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>Pilih unit di kanvas, lalu pilih template</p>}
+                <p className="text-[10px]" style={{ color: 'var(--t3)' }}>
+                  Unit tanpa pilihan otomatis memakai template global sesuai tipenya saat disimpan.
                 </p>
                 <Link href="/spk"
                   className="block w-full text-center py-2 rounded-lg text-[12px] font-medium"
@@ -608,10 +659,31 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
 
             {/* Tab: Pengawas */}
             {configTab === 'supervisor' && (
-              <div>
-                <p className="text-[11px]" style={{ color: 'var(--t3)' }}>
-                  Penugasan pengawas tersedia setelah proyek Go Live.
-                </p>
+              <div className="space-y-2">
+                {assignables.pengawas.map(pg => {
+                  const on = selected?.supervisor_id === pg.id
+                  return (
+                    <button key={pg.id} disabled={!selected}
+                      onClick={() => updateSelected({ supervisor_id: on ? null : pg.id })}
+                      className="w-full text-left px-3 py-2 rounded-lg text-[12px] disabled:opacity-50"
+                      style={{
+                        background: on ? 'var(--bg-3)' : 'var(--bg-2)',
+                        border: `1px ${on ? 'solid' : 'dotted'} ${on ? 'var(--brand)' : 'var(--border-md)'}`,
+                        color: 'var(--t1)',
+                      }}>
+                      {pg.full_name}
+                    </button>
+                  )
+                })}
+                {assignables.pengawas.length === 0 && (
+                  <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>
+                    Belum ada pengguna dengan peran Pengawas di organisasi ini.
+                  </p>
+                )}
+                {assignables.pengawas.length > 0 && !selected && (
+                  <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>Pilih unit di kanvas, lalu pilih pengawas</p>
+                )}
+                <p className="text-[10px]" style={{ color: 'var(--t3)' }}>Penugasan disimpan saat menekan Simpan.</p>
               </div>
             )}
           </div>

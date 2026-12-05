@@ -12,6 +12,10 @@ export interface CanvasUnit {
   unit_type: UnitType
   x: number; y: number; width: number; height: number  // 0-1 normalised
   subcontractor_color?: string
+  /** DB ids for the Map Studio assignment modes (saved with the map). */
+  subcontractor_id?: string | null
+  spk_template_id?: string | null
+  supervisor_id?: string | null
   urgency?: 'normal' | 'high' | 'critical'
   progress_pct?: number
   status?: 'not_started' | 'in_progress' | 'pending_review' | 'completed'
