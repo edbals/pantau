@@ -16,6 +16,8 @@ export interface CanvasUnit {
   progress_pct?: number
   status?: 'not_started' | 'in_progress' | 'pending_review' | 'completed'
   label?: string
+  /** id of the matching row in the `units` table, when one exists */
+  db_id?: string
 }
 
 export type Tool = 'select' | 'draw' | 'delete' | 'grid'
@@ -32,6 +34,9 @@ interface Props {
   readOnly?: boolean
   showProgress?: boolean
   onGridRect?: (rect: GridRect) => void  // fired when grid tool finishes drawing
+  /** Width ÷ height of the drawing area. Keep it the same everywhere a map is
+   *  shown, so units sit in the same place on every page. */
+  aspect?: number
 }
 
 const TYPE_STYLE: Record<UnitType, { stroke: string; fill: string; dash?: string }> = {
@@ -62,6 +67,7 @@ function uid() { return `u_${Date.now()}_${uidCounter++}` }
 
 export default function MapCanvas({
   units, onChange, selectedId, onSelect, tool, bgImageUrl, readOnly = false, showProgress = false, onGridRect,
+  aspect = 16 / 10,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -76,11 +82,17 @@ export default function MapCanvas({
     if (!el) return
     const ro = new ResizeObserver(entries => {
       const { width, height } = entries[0].contentRect
-      if (width > 0 && height > 0) setSvgSize({ w: width, h: height })
+      if (width <= 0 || height <= 0) return
+      // Letterbox a fixed-ratio drawing area inside the container
+      const pad = 16
+      const aw = Math.max(1, width - pad * 2)
+      const ah = Math.max(1, height - pad * 2)
+      const w = Math.min(aw, ah * aspect)
+      setSvgSize({ w, h: w / aspect })
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [aspect])
 
   // Attach mouse events to the WINDOW so drawing isn't cancelled when
   // the cursor briefly leaves the SVG mid-stroke
@@ -189,7 +201,7 @@ export default function MapCanvas({
   }
 
   return (
-    <div ref={containerRef} className="w-full h-full relative"
+    <div ref={containerRef} className="w-full h-full relative flex items-center justify-center"
       style={{ minHeight: 0 }}>
       <svg
         ref={svgRef}
@@ -200,6 +212,8 @@ export default function MapCanvas({
           cursor: (tool === 'draw' || tool === 'grid') ? 'crosshair' : tool === 'delete' ? 'not-allowed' : 'default',
           background: 'repeating-linear-gradient(0deg,transparent,transparent 23px,rgba(255,255,255,.02) 24px),repeating-linear-gradient(90deg,transparent,transparent 23px,rgba(255,255,255,.02) 24px)',
           userSelect: 'none',
+          outline: '1px solid rgba(255,255,255,0.06)',
+          borderRadius: 4,
         }}
         onMouseDown={handleSvgMouseDown}
       >
@@ -232,6 +246,7 @@ export default function MapCanvas({
             <g key={u.id}
               style={{ cursor: readOnly ? 'pointer' : tool === 'delete' ? 'not-allowed' : tool === 'select' ? 'move' : 'default' }}
               onMouseDown={e => handleUnitMouseDown(e, u.id)}>
+              <title>{u.label && u.label !== u.unit_code ? `${u.unit_code} — ${u.label}` : u.unit_code}</title>
 
               {/* Unit body */}
               <rect x={px} y={py} width={pw} height={ph}
@@ -297,17 +312,32 @@ export default function MapCanvas({
                 </>
               )}
 
-              {/* Unit label */}
-              {pw > 24 && ph > 16 && (
-                <text x={px + pw / 2} y={py + ph / 2 + 4}
-                  textAnchor="middle"
-                  fontSize={Math.max(8, Math.min(12, pw / 6))}
-                  fill="rgba(240,244,255,0.85)"
-                  fontWeight="600"
-                  style={{ pointerEvents: 'none' }}>
-                  {u.label ?? u.unit_code}
-                </text>
-              )}
+              {/* Unit code + name */}
+              {pw > 14 && ph > 10 && (() => {
+                const name = u.label && u.label !== u.unit_code ? u.label : null
+                const codeSize = Math.max(7, Math.min(12, pw / 5, ph / (name ? 3 : 2)))
+                const nameSize = Math.max(6, codeSize - 2)
+                const showName = !!name && ph > codeSize + nameSize + 6 && pw > 28
+                const maxChars = Math.max(3, Math.floor(pw / (nameSize * 0.6)))
+                const shortName = showName && name!.length > maxChars ? name!.slice(0, maxChars - 1) + '…' : name
+                const cy = py + ph / 2
+                return (
+                  <g style={{ pointerEvents: 'none' }}>
+                    <text x={px + pw / 2} y={showName ? cy - 1 : cy + codeSize / 3}
+                      textAnchor="middle" fontSize={codeSize}
+                      fill="rgba(240,244,255,0.9)" fontWeight="700">
+                      {u.unit_code}
+                    </text>
+                    {showName && (
+                      <text x={px + pw / 2} y={cy + nameSize + 1}
+                        textAnchor="middle" fontSize={nameSize}
+                        fill="rgba(240,244,255,0.6)" fontWeight="500">
+                        {shortName}
+                      </text>
+                    )}
+                  </g>
+                )
+              })()}
             </g>
           )
         })}

@@ -3,10 +3,12 @@
 import { useState, useEffect, use } from 'react'
 import Link from 'next/link'
 import MapCanvas, { CanvasUnit } from '@/components/map/MapCanvas'
+import { mergeDbUnits, DEFAULT_ASPECT, type DbUnitRow } from '@/lib/map/units'
 
 interface Project {
   id: string; name: string; project_code: string; project_type: string;
-  status: string; canvas_data: { units: CanvasUnit[] } | null
+  status: string; canvas_data: { units: CanvasUnit[]; aspect?: number } | null
+  units?: DbUnitRow[]
 }
 
 interface UnitDetail {
@@ -33,9 +35,10 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [project, setProject] = useState<Project | null>(null)
   const [units, setUnits] = useState<CanvasUnit[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [unitDetail, setUnitDetail] = useState<UnitDetail | null>(null)
+  const [detail, setDetail] = useState<{ id: string; data: UnitDetail | null } | null>(null)
   const [filter, setFilter] = useState<string>('all')
   const [loading, setLoading] = useState(true)
+  const [aspect, setAspect] = useState(DEFAULT_ASPECT)
 
   useEffect(() => {
     fetch(`/api/v1/projects/${id}`)
@@ -43,18 +46,27 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       .then(j => {
         if (j.data) {
           setProject(j.data)
-          setUnits(j.data.canvas_data?.units ?? [])
+          // Geometry from Map Studio + live progress from the units table
+          setUnits(mergeDbUnits(j.data.canvas_data?.units ?? [], j.data.units))
+          setAspect(j.data.canvas_data?.aspect ?? DEFAULT_ASPECT)
         }
         setLoading(false)
       })
   }, [id])
 
+  const selectedDbId = units.find(u => u.id === selectedId)?.db_id
+
   useEffect(() => {
-    if (!selectedId) { setUnitDetail(null); return }
-    fetch(`/api/v1/units/${selectedId}`)
+    if (!selectedDbId) return
+    let live = true
+    fetch(`/api/v1/units/${selectedDbId}`)
       .then(r => r.json())
-      .then(j => setUnitDetail(j.data))
-  }, [selectedId])
+      .then(j => { if (live) setDetail({ id: selectedDbId, data: j.data ?? null }) })
+    return () => { live = false }
+  }, [selectedDbId])
+
+  const unitDetail = detail && detail.id === selectedDbId ? detail.data : null
+  const detailMissing = !!selectedId && (!selectedDbId || (detail?.id === selectedDbId && !detail.data))
 
   function handleUnitSelect(uid: string | null) {
     setSelectedId(uid)
@@ -157,7 +169,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
               <MapCanvas
                 units={filteredUnits} onChange={() => {}}
                 selectedId={selectedId} onSelect={handleUnitSelect}
-                tool="select" readOnly showProgress
+                tool="select" readOnly showProgress aspect={aspect}
               />
             )}
           </div>
@@ -215,11 +227,22 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--border)' }}>
               <span className="font-semibold" style={{ color: 'var(--t1)' }}>
                 {units.find(u => u.id === selectedId)?.unit_code ?? 'Unit'}
+                {units.find(u => u.id === selectedId)?.label && (
+                  <span className="ml-2 text-[12px] font-normal" style={{ color: 'var(--t3)' }}>
+                    {units.find(u => u.id === selectedId)?.label}
+                  </span>
+                )}
               </span>
               <button onClick={() => setSelectedId(null)} style={{ color: 'var(--t3)' }} className="text-xl">×</button>
             </div>
 
-            {!unitDetail ? (
+            {detailMissing ? (
+              <div className="p-4 text-[12px] leading-relaxed" style={{ color: 'var(--t3)' }}>
+                Unit ini belum tersimpan ke database. Buka{' '}
+                <Link href={`/projects/${id}/map`} style={{ color: 'var(--accent-2)' }}>Map Studio</Link>
+                {' '}lalu klik Simpan agar progresnya bisa dilacak.
+              </div>
+            ) : !unitDetail ? (
               <div className="p-4 text-center" style={{ color: 'var(--t3)' }}>Memuat...</div>
             ) : (
               <div className="p-4 space-y-4">

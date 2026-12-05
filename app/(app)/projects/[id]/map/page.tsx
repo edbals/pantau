@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import MapCanvas, { CanvasUnit, UnitType, GridRect, Tool } from '@/components/map/MapCanvas'
+import { mergeDbUnits, DEFAULT_ASPECT } from '@/lib/map/units'
 type ConfigTab = 'type' | 'urgency' | 'subcontractor' | 'spk' | 'supervisor'
 
 const UNIT_TYPES: { value: UnitType; label: string; icon: string }[] = [
@@ -52,6 +53,9 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
   const [subs, setSubs] = useState<{ name: string; color: string }[]>([])
   const [unitCode, setUnitCode] = useState('')
   const [unitLabel, setUnitLabel] = useState('')
+  const [aspect, setAspect] = useState(DEFAULT_ASPECT)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [unitQuery, setUnitQuery] = useState('')
 
   const selected = units.find(u => u.id === selectedId) ?? null
 
@@ -62,7 +66,8 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
       .then(j => {
         if (j.data) {
           setProject({ name: j.data.name, project_code: j.data.project_code })
-          if (j.data.canvas_data?.units) setUnits(j.data.canvas_data.units)
+          if (j.data.canvas_data?.units) setUnits(mergeDbUnits(j.data.canvas_data.units, j.data.units))
+          if (j.data.canvas_data?.aspect) setAspect(j.data.canvas_data.aspect)
         }
       })
   }, [id])
@@ -80,17 +85,35 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     setUnits(prev => prev.map(u => u.id === selectedId ? { ...u, ...patch } : u))
   }
 
-  const save = useCallback(async () => {
+  const save = useCallback(async (): Promise<boolean> => {
     setSaving(true)
-    await fetch(`/api/v1/projects/${id}/map/save`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ canvas_data: { units } }),
-    })
-    setSaving(false)
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-  }, [id, units])
+    setSaveError(null)
+    try {
+      const res = await fetch(`/api/v1/projects/${id}/map/save`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ canvas_data: { units, aspect } }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        setSaveError(json.error?.message ?? `Gagal menyimpan (${res.status})`)
+        return false
+      }
+      // Pick up the synced unit rows (ids, progress) so both pages match
+      setUnits(prev => mergeDbUnits(prev, json.data?.units))
+      if (json.data?.kept_with_history?.length) {
+        setSaveError(`Unit ${json.data.kept_with_history.join(', ')} dihapus dari peta, tapi tetap disimpan di database karena sudah punya laporan.`)
+      }
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+      return true
+    } catch {
+      setSaveError('Koneksi gagal — perubahan belum tersimpan')
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }, [id, units, aspect])
 
   // Ctrl+S to save
   useEffect(() => {
@@ -118,6 +141,12 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     // Show the uploaded image as canvas background immediately
     const localUrl = URL.createObjectURL(file)
     setBgImageUrl(localUrl)
+    // Match the drawing area to the site plan's shape
+    if (file.type.startsWith('image/')) {
+      const img = new Image()
+      img.onload = () => { if (img.naturalWidth && img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight) }
+      img.src = localUrl
+    }
 
     try {
       const fd = new FormData()
@@ -198,7 +227,8 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
   }
 
   function goLive() {
-    save().then(() => {
+    save().then(okSaved => {
+      if (!okSaved) return
       fetch(`/api/v1/projects/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -282,6 +312,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             selectedId={selectedId} onSelect={setSelectedId}
             tool={tool}
             bgImageUrl={bgImageUrl ?? undefined}
+            aspect={aspect}
             onGridRect={rect => { setGridRect(rect); setGridPrefix('A'); setGridRows('2'); setGridCols('10') }}
           />
 
@@ -367,6 +398,14 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             </div>
           )}
 
+          {saveError && (
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg text-[12px] font-medium flex items-center gap-2 max-w-lg"
+              style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', color: 'var(--red)', backdropFilter: 'blur(8px)' }}>
+              {saveError}
+              <button onClick={() => setSaveError(null)} className="ml-2 opacity-60 hover:opacity-100 flex-shrink-0">×</button>
+            </div>
+          )}
+
           {/* Detection result / error banner */}
           {(detectCount !== null || detectError) && !digitizing && (
             <div className="absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 max-w-lg"
@@ -423,14 +462,16 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                 <div className="flex gap-2 mb-2">
                   <input value={unitCode}
                     onChange={e => setUnitCode(e.target.value.replace(/[^a-zA-Z0-9_-]/g, ''))}
-                    onBlur={() => updateSelected({ unit_code: unitCode })}
+                    onBlur={() => unitCode && updateSelected({ unit_code: unitCode })}
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
                     placeholder="Kode"
                     className="flex-1 px-2 py-1.5 rounded text-[12px] font-mono outline-none"
                     style={{ background: 'var(--bg-2)', border: '1px solid var(--border-md)', color: 'var(--t1)' }} />
                   <input value={unitLabel}
                     onChange={e => setUnitLabel(e.target.value)}
-                    onBlur={() => updateSelected({ label: unitLabel || undefined })}
-                    placeholder="Label"
+                    onBlur={() => updateSelected({ label: unitLabel.trim() || undefined })}
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+                    placeholder="Nama unit"
                     className="flex-1 px-2 py-1.5 rounded text-[12px] outline-none"
                     style={{ background: 'var(--bg-2)', border: '1px solid var(--border-md)', color: 'var(--t1)' }} />
                 </div>
@@ -443,9 +484,44 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             )}
 
             {!selected && (
-              <p className="text-[12px] text-center py-4" style={{ color: 'var(--t3)' }}>
-                Pilih unit di kanvas untuk mengkonfigurasi
-              </p>
+              <div className="mb-4 pb-4" style={{ borderBottom: '1px solid var(--border)' }}>
+                <p className="text-[12px] text-center pb-3" style={{ color: 'var(--t3)' }}>
+                  Pilih unit di kanvas atau daftar untuk mengkonfigurasi
+                </p>
+                {units.length > 0 && (
+                  <>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-[10px] font-semibold tracking-widest uppercase" style={{ color: 'var(--t3)' }}>
+                        Daftar Unit
+                      </p>
+                      <span className="text-[10px]" style={{ color: 'var(--t3)' }}>
+                        {units.filter(u => u.label).length}/{units.length} bernama
+                      </span>
+                    </div>
+                    <input value={unitQuery} onChange={e => setUnitQuery(e.target.value)}
+                      placeholder="Cari kode atau nama…"
+                      className="w-full mb-2 px-2 py-1.5 rounded text-[12px] outline-none"
+                      style={{ background: 'var(--bg-2)', border: '1px solid var(--border-md)', color: 'var(--t1)' }} />
+                    <div className="max-h-64 overflow-y-auto rounded" style={{ border: '1px solid var(--border)' }}>
+                      {units
+                        .filter(u => {
+                          const q = unitQuery.trim().toLowerCase()
+                          return !q || u.unit_code.toLowerCase().includes(q) || (u.label ?? '').toLowerCase().includes(q)
+                        })
+                        .map(u => (
+                          <button key={u.id} onClick={() => setSelectedId(u.id)}
+                            className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left hover:bg-white/[0.04]"
+                            style={{ borderBottom: '1px solid var(--border)' }}>
+                            <span className="text-[11px] font-mono font-semibold" style={{ color: 'var(--t1)' }}>{u.unit_code}</span>
+                            <span className="flex-1 truncate text-[11px]" style={{ color: u.label ? 'var(--t2)' : 'var(--t3)' }}>
+                              {u.label ?? 'tanpa nama'}
+                            </span>
+                          </button>
+                        ))}
+                    </div>
+                  </>
+                )}
+              </div>
             )}
 
             {/* Tab: Tipe */}
