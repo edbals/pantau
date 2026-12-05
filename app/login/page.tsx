@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Cctv } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 
 export default function LoginPage() {
@@ -44,11 +45,11 @@ export default function LoginPage() {
           <div
             className="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-white text-base flex-shrink-0"
             style={{
-              background: 'var(--accent)',
+              background: 'var(--brand)',
               boxShadow: '0 0 24px var(--accent-glow)',
             }}
           >
-            P
+            <Cctv className="size-5" />
           </div>
           <div>
             <div
@@ -106,7 +107,7 @@ export default function LoginPage() {
                   color: 'var(--t1)',
                 }}
                 onFocus={(e) =>
-                  (e.currentTarget.style.borderColor = 'var(--accent)')
+                  (e.currentTarget.style.borderColor = 'var(--brand)')
                 }
                 onBlur={(e) =>
                   (e.currentTarget.style.borderColor = 'var(--border-md)')
@@ -138,7 +139,7 @@ export default function LoginPage() {
                   color: 'var(--t1)',
                 }}
                 onFocus={(e) =>
-                  (e.currentTarget.style.borderColor = 'var(--accent)')
+                  (e.currentTarget.style.borderColor = 'var(--brand)')
                 }
                 onBlur={(e) =>
                   (e.currentTarget.style.borderColor = 'var(--border-md)')
@@ -166,7 +167,7 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full py-2.5 rounded-lg text-sm font-semibold text-white transition-opacity disabled:opacity-50"
               style={{
-                background: 'var(--accent)',
+                background: 'var(--brand)',
                 boxShadow: '0 0 20px var(--accent-glow)',
               }}
             >

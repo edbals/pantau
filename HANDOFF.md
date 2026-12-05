@@ -3,6 +3,19 @@
 
 ---
 
+## Session: New UI from ui-pantau (v0 design)
+**Date:** December 2026
+**Status:** PR open on `claude/project-thread-rk374y`
+
+### What changed
+- Theme + tokens from `edbals/ui-pantau` (`app/globals.css`, Geist font, shadcn base-ui components in `components/ui/`). Old inline tokens (`var(--bg-1)`, `--t1`…) still work; `var(--accent)` was renamed `var(--brand)` because shadcn owns `--accent`.
+- Signed-in pages now live in the `app/(app)/` route group (URLs unchanged) and share `components/shell/app-shell.tsx`: role-aware sidebar, project switcher, topbar, mobile drawer.
+- Real data: Command Center (`/dashboard`), Tugas Saya (`/lapangan`), Roster (`/projects/[id]/roster`).
+- Sample data only, behind a "Pratinjau" banner: Denah Unit, Log Harian, Issues, Peta Zona, Kontak Tim (`/projects/[id]/{denah,log,issues,zones,setup}`), plus `/v2` and `/design-system`. These need tables before they can go live.
+- `/landing` is public (added to `PUBLIC_ROUTES` in `proxy.ts`).
+
+---
+
 ## Session: Phase 2–6 — Map Studio, SPK, Field Flow, Review, PM Dashboard
 **Date:** June 2026
 **Status:** ✅ Complete — ready for Go Live + Phase 7 hardening

@@ -236,7 +236,7 @@ export default function MapCanvas({
               {/* Unit body */}
               <rect x={px} y={py} width={pw} height={ph}
                 fill={fillColor}
-                stroke={isSelected ? 'var(--accent)' : style.stroke}
+                stroke={isSelected ? 'var(--brand)' : style.stroke}
                 strokeWidth={isSelected ? 2.5 : 1.5}
                 strokeDasharray={style.dash}
                 rx={2}
@@ -291,7 +291,7 @@ export default function MapCanvas({
                 <>
                   {[{ cx: px, cy: py }, { cx: px + pw, cy: py }, { cx: px, cy: py + ph }, { cx: px + pw, cy: py + ph }].map((h, i) => (
                     <circle key={i} cx={h.cx} cy={h.cy} r={5}
-                      fill="var(--accent)" stroke="#fff" strokeWidth={1.5}
+                      fill="var(--brand)" stroke="#fff" strokeWidth={1.5}
                       style={{ pointerEvents: 'none' }} />
                   ))}
                 </>
@@ -316,7 +316,7 @@ export default function MapCanvas({
         {draft && draft.w > 2 && draft.h > 2 && (
           <rect x={draft.x} y={draft.y} width={draft.w} height={draft.h}
             fill="rgba(124,58,237,0.12)"
-            stroke="var(--accent)" strokeWidth={1.5}
+            stroke="var(--brand)" strokeWidth={1.5}
             strokeDasharray="6,3" rx={2}
             style={{ pointerEvents: 'none' }}
           />
