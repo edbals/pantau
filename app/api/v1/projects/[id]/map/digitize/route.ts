@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { requireAuth } from '@/lib/api/auth'
+import { createClient } from '@/lib/supabase/server'
+import { requireAuth, requireRole } from '@/lib/api/auth'
 import { ok, err } from '@/lib/api/response'
 
 // Verified models against live API 2026-06-07
@@ -9,6 +10,9 @@ const MODELS = [
   'gemini-2.0-flash-001',
   'gemini-2.0-flash-lite',
 ]
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/heic', 'image/webp'])
 
 interface DetectedUnit {
   temp_id: string
@@ -22,15 +26,29 @@ interface DetectedUnit {
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireAuth()
   if ('error' in ctx) return err(ctx.error, ctx.status)
+  if (!requireRole(ctx, ['owner', 'project_manager'])) return err('Forbidden', 403)
+
+  const { id } = await params
+  const supabase = await createClient()
+  const { data: visible } = await supabase.from('projects').select('id').eq('id', id).maybeSingle()
+  if (!visible) return err('Project not found', 404)
 
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY
   if (!apiKey) {
     return ok({ detected_units: generateStubLayout(), overall_confidence: 0, stub: true })
   }
 
-  const formData = await request.formData()
-  const image = formData.get('image') as File | null
-  if (!image) return err('image is required', 400)
+  let formData: FormData
+  try {
+    formData = await request.formData()
+  } catch {
+    return err('Invalid form data', 400)
+  }
+  const image = formData.get('image')
+  if (!(image instanceof File)) return err('image is required', 400)
+  if (image.size === 0) return err('image is empty', 400)
+  if (image.size > MAX_IMAGE_BYTES) return err('Image too large (max 20MB)', 413)
+  if (!ALLOWED_IMAGE_TYPES.has(image.type)) return err('Unsupported file type. Use JPG, PNG or HEIC.', 415)
 
   const bytes = await image.arrayBuffer()
   const base64 = Buffer.from(bytes).toString('base64')

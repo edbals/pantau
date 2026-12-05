@@ -19,27 +19,75 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
   return ok(data)
 }
 
+const PROJECT_STATUSES = new Set(['setup', 'active', 'on_hold', 'completed', 'archived'])
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// canvas_data is deliberately NOT patchable here: it must go through
+// /map/save, which validates coordinates and keeps the units table in sync.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireAuth()
   if ('error' in ctx) return err(ctx.error, ctx.status)
+  if (!requireRole(ctx, ['owner', 'project_manager'])) return err('Forbidden', 403)
 
   const { id } = await params
-  const body = await request.json()
+  if (!UUID_RE.test(id)) return err('Invalid project id', 400)
 
-  const allowed = ['name', 'status', 'canvas_data', 'site_plan_image_url', 'go_live_at']
+  let body: Record<string, unknown>
+  try {
+    body = await request.json()
+  } catch {
+    return err('Invalid JSON body', 400)
+  }
+  if (!body || typeof body !== 'object') return err('Invalid JSON body', 400)
+
   const update: Record<string, unknown> = {}
-  for (const key of allowed) {
-    if (key in body) update[key] = body[key]
+
+  if ('name' in body) {
+    const name = typeof body.name === 'string' ? body.name.replace(/<[^>]*>/g, '').trim().slice(0, 120) : ''
+    if (!name) return err('name must be a non-empty string', 422)
+    update.name = name
+  }
+  if ('status' in body) {
+    if (typeof body.status !== 'string' || !PROJECT_STATUSES.has(body.status)) return err('Invalid status', 422)
+    update.status = body.status
+  }
+  if ('go_live_at' in body) {
+    if (body.go_live_at !== null) {
+      if (typeof body.go_live_at !== 'string' || Number.isNaN(Date.parse(body.go_live_at))) {
+        return err('go_live_at must be an ISO date or null', 422)
+      }
+    }
+    update.go_live_at = body.go_live_at
+  }
+  if ('site_plan_image_url' in body) {
+    const v = body.site_plan_image_url
+    if (v !== null) {
+      if (typeof v !== 'string' || v.length > 2000) return err('Invalid site_plan_image_url', 422)
+      try {
+        if (new URL(v).protocol !== 'https:') throw new Error()
+      } catch {
+        return err('site_plan_image_url must be an https URL', 422)
+      }
+    }
+    update.site_plan_image_url = v
   }
 
+  if (Object.keys(update).length === 0) return err('No updatable fields provided', 400)
+
+  // RLS (is_project_admin) enforces project membership/org on the write; the
+  // explicit read first gives a clean 404 for projects the caller cannot see.
   const supabase = await createClient()
+  const { data: visible } = await supabase.from('projects').select('id').eq('id', id).maybeSingle()
+  if (!visible) return err('Project not found', 404)
+
   const { data, error } = await supabase
     .from('projects')
     .update(update)
     .eq('id', id)
     .select()
-    .single()
+    .maybeSingle()
 
   if (error) return err(error.message, 422)
+  if (!data) return err('Forbidden', 403)
   return ok(data)
 }

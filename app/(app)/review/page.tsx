@@ -6,6 +6,9 @@ interface Submission {
   id: string; unit_code: string; project_name: string; stage_number: number;
   stage_name: string; pengawas_name: string; urgency: string;
   submitted_at: string; subtasks_checked: number[]; notes: string | null
+  subcontractor_name: string | null
+  subtasks: { subtask_number: number; description: string }[]
+  photos: { id: string; url: string; subtask_number: number | null; caption: string | null }[]
 }
 
 const URGENCY_ORDER: Record<string, number> = { critical: 0, high: 1, normal: 2 }
@@ -18,44 +21,50 @@ export default function ReviewPage() {
   const [denyOpen, setDenyOpen] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [done, setDone] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [zoom, setZoom] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/v1/review/queue')
-      .then(r => r.json())
-      .then(j => {
+      .then(async r => {
+        const j = await r.json().catch(() => null)
+        if (!r.ok) throw new Error(j?.error?.message ?? 'Gagal memuat antrian')
         const sorted = (j.data ?? []).sort((a: Submission, b: Submission) =>
           (URGENCY_ORDER[a.urgency] ?? 2) - (URGENCY_ORDER[b.urgency] ?? 2)
         )
         setSubmissions(sorted)
-        setLoading(false)
       })
+      .catch(e => setError(e instanceof Error ? e.message : 'Gagal memuat antrian'))
+      .finally(() => setLoading(false))
   }, [])
 
-  async function handleApprove(id: string) {
+  async function review(id: string, body: Record<string, unknown>) {
     setProcessing(true)
-    await fetch(`/api/v1/submissions/${id}/review`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ review_decision: 'approved' }),
-    })
-    setDone(p => [...p, id])
-    setSelected(null)
-    setProcessing(false)
+    setError(null)
+    try {
+      const res = await fetch(`/api/v1/submissions/${id}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(j?.error?.message ?? 'Gagal menyimpan review')
+      setDone(p => [...p, id])
+      setSelected(null)
+      setDenyOpen(false)
+      setDenyReason('')
+    } catch (e) {
+      // Keep the item in the queue: nothing was saved.
+      setError(e instanceof Error ? e.message : 'Gagal menyimpan review')
+    } finally {
+      setProcessing(false)
+    }
   }
 
-  async function handleDeny(id: string) {
+  const handleApprove = (id: string) => review(id, { review_decision: 'approved' })
+  const handleDeny = (id: string) => {
     if (!denyReason.trim()) return
-    setProcessing(true)
-    await fetch(`/api/v1/submissions/${id}/review`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ review_decision: 'denied', review_reason: denyReason }),
-    })
-    setDone(p => [...p, id])
-    setDenyOpen(false)
-    setSelected(null)
-    setDenyReason('')
-    setProcessing(false)
+    return review(id, { review_decision: 'denied', review_reason: denyReason })
   }
 
   const pending = submissions.filter(s => !done.includes(s.id))
@@ -71,9 +80,9 @@ export default function ReviewPage() {
         )}
       </nav>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 flex-col md:flex-row md:overflow-hidden">
         {/* Queue list */}
-        <div className="w-[360px] flex-shrink-0 overflow-y-auto border-r" style={{ borderColor: 'var(--border)' }}>
+        <div className={`${selected ? 'hidden md:block' : ''} w-full md:w-[360px] flex-shrink-0 overflow-y-auto md:border-r`} style={{ borderColor: 'var(--border)' }}>
           {loading ? (
             <div className="p-6 text-center" style={{ color: 'var(--t3)' }}>Memuat...</div>
           ) : pending.length === 0 ? (
@@ -117,7 +126,8 @@ export default function ReviewPage() {
         </div>
 
         {/* Detail panel */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className={`${selected ? '' : 'hidden md:block'} flex-1 overflow-y-auto p-4 md:p-6`}>
+          {error && <p role="alert" className="text-sm mb-4 p-3 rounded-xl" style={{ background: 'rgba(239,68,68,0.10)', color: 'var(--red)' }}>{error}</p>}
           {!selected ? (
             <div className="h-full flex items-center justify-center">
               <div className="text-center">
@@ -127,6 +137,7 @@ export default function ReviewPage() {
             </div>
           ) : (
             <div className="max-w-xl">
+              <button onClick={() => setSelected(null)} className="md:hidden text-sm mb-3" style={{ color: 'var(--t2)' }}>← Kembali</button>
               <h2 className="text-lg font-bold mb-1" style={{ color: 'var(--t1)' }}>
                 {selected.unit_code} — {selected.stage_name}
               </h2>
@@ -140,13 +151,33 @@ export default function ReviewPage() {
                   Sub-tugas Selesai ({selected.subtasks_checked.length})
                 </p>
                 <div className="space-y-1.5">
-                  {selected.subtasks_checked.map(n => (
-                    <div key={n} className="flex items-center gap-2 text-sm">
+                  {selected.subtasks.map(t => (
+                    <div key={t.subtask_number} className="flex items-start gap-2 text-sm">
                       <span style={{ color: 'var(--green)' }}>✓</span>
-                      <span style={{ color: 'var(--t2)' }}>Sub-tugas {n}</span>
+                      <span style={{ color: 'var(--t2)' }}>{t.description}</span>
                     </div>
                   ))}
                 </div>
+              </div>
+
+              <div className="rounded-xl p-4 mb-4" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>
+                <p className="text-[10px] font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--t3)' }}>
+                  Foto Bukti ({selected.photos.length})
+                  {selected.subcontractor_name ? ` · Subkon: ${selected.subcontractor_name}` : ''}
+                </p>
+                {selected.photos.length === 0 ? (
+                  <p className="text-sm" style={{ color: 'var(--amber)' }}>Tidak ada foto pada submisi ini.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {selected.photos.map(p => (
+                      <button key={p.id} onClick={() => setZoom(p.url)} className="block rounded-lg overflow-hidden aspect-square"
+                        style={{ background: 'var(--bg-3)' }}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt={p.caption ?? `Foto sub-tugas ${p.subtask_number ?? ''}`} loading="lazy" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {selected.notes && (
@@ -195,6 +226,12 @@ export default function ReviewPage() {
           )}
         </div>
       </div>
+      {zoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.85)' }} onClick={() => setZoom(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoom} alt="Foto bukti" className="max-w-full max-h-full object-contain" />
+        </div>
+      )}
     </div>
   )
 }
