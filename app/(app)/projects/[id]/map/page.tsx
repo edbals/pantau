@@ -241,12 +241,12 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     <div className="h-full flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
       {/* Top bar */}
-      <div className="h-[52px] flex items-center px-4 gap-3 flex-shrink-0"
+      <div className="min-h-[52px] flex items-center px-3 md:px-4 gap-2 md:gap-3 flex-shrink-0 overflow-x-auto"
         style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--border)' }}>
-        <span className="text-[13px] font-medium" style={{ color: 'var(--t1)' }}>
+        <span className="text-[13px] font-medium truncate min-w-0 max-w-[40%] md:max-w-none" style={{ color: 'var(--t1)' }}>
           {project?.name ?? '...'}
         </span>
-        <span className="text-[11px] px-2 py-0.5 rounded font-mono"
+        <span className="hidden sm:inline text-[11px] px-2 py-0.5 rounded font-mono"
           style={{ background: 'var(--bg-3)', color: 'var(--t3)' }}>
           {project?.project_code}
         </span>
@@ -254,31 +254,31 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         <div className="flex-1" />
 
         {/* Upload site plan */}
-        <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer"
+        <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          {digitizing ? '⏳ Menganalisis...' : '📂 Upload Denah'}
+          {digitizing ? '⏳ Menganalisis...' : <>📂<span className="hidden sm:inline"> Upload Denah</span></>}
           <input type="file" className="hidden" accept=".jpg,.jpeg,.png,.heic,.pdf"
             onChange={e => e.target.files?.[0] && handleDigitize(e.target.files[0])} />
         </label>
 
         <button onClick={save} disabled={saving}
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+          className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: saving ? 'var(--t3)' : saved ? 'var(--green)' : 'var(--t2)', border: '1px solid var(--border-md)' }}>
           {saving ? 'Menyimpan...' : saved ? '✓ Tersimpan' : '💾 Simpan'}
         </button>
 
         <button onClick={goLive}
-          className="px-4 py-1.5 rounded-lg text-[12px] font-semibold text-white"
+          className="px-3 md:px-4 py-1.5 rounded-lg text-[12px] font-semibold text-white whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--green)', boxShadow: '0 0 12px rgba(16,185,129,0.3)' }}>
           🚀 Go Live
         </button>
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 flex-col md:flex-row overflow-hidden">
 
-        {/* Left toolbar */}
-        <div className="w-16 flex flex-col items-center py-3 gap-1 flex-shrink-0"
-          style={{ background: 'var(--bg-1)', borderRight: '1px solid var(--border)' }}>
+        {/* Left toolbar (a horizontal strip on phones) */}
+        <div className="md:w-16 flex flex-row md:flex-col items-center justify-center md:justify-start px-2 py-1.5 md:py-3 gap-1 flex-shrink-0 order-1 md:order-none"
+          style={{ background: 'var(--bg-1)', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
           {([
             { t: 'select' as Tool, icon: '↖', label: 'Pilih',  tip: 'Pilih & geser (V)' },
             { t: 'draw'   as Tool, icon: '✏️', label: 'Gambar', tip: 'Gambar unit (R)' },
@@ -297,7 +297,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             </button>
           ))}
 
-          <div className="w-8 h-px my-1" style={{ background: 'var(--border)' }} />
+          <div className="hidden md:block w-8 h-px my-1" style={{ background: 'var(--border)' }} />
 
           <div className="text-center px-1">
             <div className="text-[13px] font-bold" style={{ color: 'var(--t1)' }}>{units.length}</div>
@@ -306,7 +306,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         </div>
 
         {/* Canvas */}
-        <div className="flex-1 overflow-hidden relative">
+        <div className="flex-1 min-h-[280px] overflow-hidden relative order-2 md:order-none">
           <MapCanvas
             units={units} onChange={setUnits}
             selectedId={selectedId} onSelect={setSelectedId}
@@ -428,8 +428,8 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         </div>
 
         {/* Right config panel */}
-        <div className="w-[280px] flex flex-col flex-shrink-0 overflow-hidden"
-          style={{ background: 'var(--bg-1)', borderLeft: '1px solid var(--border)' }}>
+        <div className="w-full md:w-[280px] h-[38%] md:h-auto flex flex-col flex-shrink-0 overflow-hidden order-3 md:order-none"
+          style={{ background: 'var(--bg-1)', borderLeft: '1px solid var(--border)', borderTop: '1px solid var(--border)' }}>
 
           {/* Config tabs */}
           <div className="flex border-b flex-shrink-0 overflow-x-auto" style={{ borderColor: 'var(--border)' }}>

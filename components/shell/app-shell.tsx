@@ -74,9 +74,11 @@ function projectNav(role: UserRole, id: string): NavItem[] {
     case 'project_manager':
       return [progress, studio, roster, denah, log, issues, zones, setup]
     case 'koordinator':
-      return [progress, roster, denah, log, issues]
+      // Sample-data (Contoh) pages are only shown to owner / PM.
+      return [progress, roster]
     case 'pengawas':
-      return [denah]
+      // Pengawas work from "Tugas Saya" (/lapangan), which is in the global nav.
+      return []
   }
 }
 
@@ -200,7 +202,7 @@ function Sidebar({
             {projects.map(p => (
               <Link
                 key={p.id}
-                href={user.role === 'pengawas' ? `/projects/${p.id}/denah` : `/projects/${p.id}`}
+                href={user.role === 'pengawas' ? '/lapangan' : `/projects/${p.id}`}
                 onClick={() => { setPickerOpen(false); onNavigate?.() }}
                 className={cn(
                   'flex items-center gap-2 rounded-sm px-2.5 py-2 text-[12px] hover:bg-white/[0.05]',
@@ -227,12 +229,26 @@ function Sidebar({
         {projectItems.length > 0 && (
           <>
             <p className="mb-1 mt-4 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Proyek</p>
-            {projectItems.map(item => (
+            {projectItems.filter(i => !i.preview).map(item => (
               <NavLink
                 key={item.href}
                 item={item}
                 // The project root would otherwise match every project sub-page.
                 active={isActive(pathname, item.href, item.href === `/projects/${currentProject!.id}`)}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </>
+        )}
+
+        {projectItems.some(i => i.preview) && (
+          <>
+            <p className="mb-1 mt-4 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Contoh · data sample</p>
+            {projectItems.filter(i => i.preview).map(item => (
+              <NavLink
+                key={item.href}
+                item={item}
+                active={isActive(pathname, item.href, false)}
                 onNavigate={onNavigate}
               />
             ))}

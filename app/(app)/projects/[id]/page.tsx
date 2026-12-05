@@ -86,24 +86,24 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
     <div className="h-full flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
       {/* Nav */}
-      <nav className="h-[46px] flex items-center px-5 gap-3 flex-shrink-0"
+      <nav className="min-h-[46px] flex items-center px-3 md:px-5 gap-2 md:gap-3 flex-shrink-0"
         style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--border)' }}>
-        <span className="text-[14px] font-medium" style={{ color: 'var(--t1)' }}>{project?.name ?? '...'}</span>
+        <span className="text-[14px] font-medium truncate min-w-0" style={{ color: 'var(--t1)' }}>{project?.name ?? '...'}</span>
         <div className="flex-1" />
         <Link href={`/projects/${id}/map`}
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+          className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          ✏️ Edit Peta
+          ✏️ <span className="hidden sm:inline">Edit </span>Peta
         </Link>
         <Link href="/review"
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium"
+          className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          📋 Review Queue
+          📋 Review
         </Link>
       </nav>
 
       {/* KPI strip */}
-      <div className="flex gap-px flex-shrink-0" style={{ background: 'var(--border)', borderBottom: '1px solid var(--border)' }}>
+      <div className="grid grid-cols-3 sm:grid-cols-5 gap-px flex-shrink-0" style={{ background: 'var(--border)', borderBottom: '1px solid var(--border)' }}>
         {[
           { label: 'Total Unit', value: stats.total, color: 'var(--t1)' },
           { label: 'Progres Rata-rata', value: `${stats.avgProgress}%`, color: 'var(--accent-2)' },
@@ -111,14 +111,14 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           { label: 'Menunggu Review', value: stats.pending, color: 'var(--amber)' },
           { label: 'Berjalan', value: stats.inProgress, color: 'var(--blue)' },
         ].map(s => (
-          <div key={s.label} className="flex-1 px-4 py-2.5" style={{ background: 'var(--bg-1)' }}>
-            <p className="text-[10px] uppercase tracking-wider mb-0.5" style={{ color: 'var(--t3)' }}>{s.label}</p>
+          <div key={s.label} className="min-w-0 px-3 md:px-4 py-2 md:py-2.5" style={{ background: 'var(--bg-1)' }}>
+            <p className="text-[9px] md:text-[10px] uppercase tracking-wider mb-0.5 truncate" style={{ color: 'var(--t3)' }}>{s.label}</p>
             <p className="text-lg font-bold" style={{ color: s.color }}>{s.value}</p>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative flex flex-1 overflow-hidden">
 
         {/* Map */}
         <div className="flex-1 flex flex-col overflow-hidden">
@@ -146,7 +146,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           </div>
 
           {/* Canvas */}
-          <div className="flex-1 overflow-hidden">
+          <div className="flex-1 min-h-[260px] overflow-hidden">
             {loading ? (
               <div className="h-full flex items-center justify-center" style={{ color: 'var(--t3)' }}>Memuat peta...</div>
             ) : filteredUnits.length === 0 ? (
@@ -175,7 +175,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
           </div>
 
           {/* Legend */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 flex-shrink-0"
+          <div className="flex items-center gap-x-5 gap-y-1 px-4 py-2 flex-shrink-0 overflow-x-auto whitespace-nowrap md:flex-wrap"
             style={{ background: 'var(--bg-1)', borderTop: '1px solid var(--border)' }}>
 
             {/* Progress fill */}
@@ -222,7 +222,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
 
         {/* Unit detail panel */}
         {selectedId && (
-          <div className="w-[300px] flex-shrink-0 overflow-y-auto border-l"
+          <div className="absolute inset-x-0 bottom-0 z-20 max-h-[65%] md:static md:max-h-none md:w-[300px] flex-shrink-0 overflow-y-auto border-t md:border-t-0 md:border-l shadow-2xl md:shadow-none"
             style={{ background: 'var(--bg-1)', borderColor: 'var(--border)' }}>
             <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'var(--border)' }}>
               <span className="font-semibold" style={{ color: 'var(--t1)' }}>

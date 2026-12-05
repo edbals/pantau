@@ -151,29 +151,29 @@ export function CommandCenter({
                 )}
               </div>
             ) : (
-              <table className="w-full text-[12px]">
+              <table className="w-full min-w-[420px] text-[12px]">
                 <thead>
                   <tr className="border-b border-white/[0.05]">
                     {["Nama", "Fase", "Tim", "Unit", "Progres", "Risiko", ""].map((h) => (
-                      <th key={h} className="px-4 py-2.5 text-left text-[10px] font-medium uppercase tracking-wider text-slate-600">{h}</th>
+                      <th key={h} className={`${h === "Fase" || h === "Tim" ? "hidden md:table-cell " : ""}px-3 md:px-4 py-2.5 text-left whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-600`}>{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {projects.map((p) => (
                     <tr key={p.id} className="group relative cursor-pointer transition-colors duration-150 hover:bg-white/[0.04]">
-                      <td className="px-4 py-3">
+                      <td className="min-w-[8.5rem] px-3 py-3 md:px-4">
                         <Link href={`/projects/${p.id}`} className="font-medium text-slate-100 after:absolute after:inset-0">
                           {p.name}
                         </Link>
                         <p className="text-[10px] tracking-wider text-slate-600">{p.code}</p>
                       </td>
-                      <td className="px-4 py-3 text-slate-400">{p.phase}</td>
-                      <td className="px-4 py-3 text-slate-400">{p.team}</td>
-                      <td className="px-4 py-3 text-slate-400">{p.units}</td>
+                      <td className="hidden px-4 py-3 text-slate-400 md:table-cell">{p.phase}</td>
+                      <td className="hidden px-4 py-3 text-slate-400 md:table-cell">{p.team}</td>
+                      <td className="px-3 py-3 text-slate-400 md:px-4">{p.units}</td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
-                          <div className="h-1 w-20 overflow-hidden rounded-full bg-white/[0.08]">
+                          <div className="h-1 w-14 overflow-hidden rounded-full md:w-20 bg-white/[0.08]">
                             <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${p.progress}%` }} />
                           </div>
                           <span className="text-[11px] text-slate-500">{p.progress}%</span>

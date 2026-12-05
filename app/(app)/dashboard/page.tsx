@@ -93,7 +93,7 @@ export default async function DashboardPage() {
         totalProjects: projects.length,
         totalUnits,
         completedUnits: units.filter(u => u.status === 'completed').length,
-        pendingReviews: pendingRes.count ?? 0,
+        pendingReviews: Math.max(pendingRes.count ?? 0, units.filter(u => u.status === 'pending_review').length),
         avgProgress,
       }}
       activity={activity}

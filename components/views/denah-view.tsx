@@ -225,10 +225,10 @@ export default function DenahView({ projectId }: { projectId?: string }) {
   const currentStageIndex = MILESTONES.filter((m) => m.done).length
 
   return (
-    <div className="flex h-full overflow-hidden bg-[#0d0f14]">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#0d0f14] md:flex-row md:overflow-hidden">
 
       {/* ── Left panel ─────────────────────────────── */}
-      <div className="flex w-72 shrink-0 flex-col border-r border-white/[0.07]">
+      <div className="order-2 flex w-full shrink-0 flex-col border-t border-white/[0.07] md:order-none md:w-72 md:border-r md:border-t-0">
 
         {/* Tabs */}
         <div className="flex border-b border-white/[0.07]">
@@ -394,10 +394,10 @@ export default function DenahView({ projectId }: { projectId?: string }) {
       </div>
 
       {/* ── Floor plan ──────────────────────────────── */}
-      <div className="relative flex-1 overflow-hidden">
-        <div className="absolute inset-0 p-6">
+      <div className="relative order-1 h-[440px] shrink-0 overflow-hidden md:order-none md:h-auto md:flex-1">
+        <div className="absolute inset-0 p-3 md:p-6">
           {/* Header */}
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 md:mb-4">
             <div>
               <h2 className="text-sm font-semibold text-slate-200">Denah Unit A-01</h2>
               <p className="text-xs text-slate-600">Tipe 60 · Lantai 1 · Klik ruangan untuk detail</p>
@@ -467,7 +467,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
               animate={{ x: 0,  opacity: 1 }}
               exit={{   x: 32, opacity: 0 }}
               transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-              className="absolute bottom-6 right-6 w-80 rounded-xl border border-white/[0.1] bg-[#13151c] shadow-2xl"
+              className="absolute inset-x-3 bottom-3 z-10 max-h-[85%] overflow-y-auto md:inset-x-auto md:bottom-6 md:right-6 md:w-80 rounded-xl border border-white/[0.1] bg-[#13151c] shadow-2xl"
             >
               <div className="flex items-start justify-between border-b border-white/[0.07] p-4">
                 <div>
@@ -532,7 +532,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
               animate={{ y: 0,  opacity: 1 }}
               exit={{   y: 16, opacity: 0 }}
               transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-              className="absolute bottom-6 right-6 w-72 rounded-xl border border-white/[0.1] bg-[#13151c]"
+              className="absolute inset-x-3 bottom-3 z-10 max-h-[85%] overflow-y-auto md:inset-x-auto md:bottom-6 md:right-6 md:w-72 rounded-xl border border-white/[0.1] bg-[#13151c]"
             >
               <div className="flex items-center justify-between border-b border-white/[0.07] p-4">
                 <div>
