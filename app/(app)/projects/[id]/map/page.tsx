@@ -62,6 +62,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
   const [aspect, setAspect] = useState(DEFAULT_ASPECT)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [unitQuery, setUnitQuery] = useState('')
+  const [canvasVersion, setCanvasVersion] = useState(0)
 
   const selected = units.find(u => u.id === selectedId) ?? null
 
@@ -76,6 +77,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
       else setAssignError('Daftar subkon / SPK / pengawas gagal dimuat')
       if (j.data) {
         setProject({ name: j.data.name, project_code: j.data.project_code })
+        setCanvasVersion(j.data.canvas_version ?? 0)
         if (j.data.canvas_data?.units) {
           const colors = new Map((lists?.subcontractors ?? []).map(sc => [sc.id, sc.color_hex]))
           setUnits(mergeDbUnits(j.data.canvas_data.units, j.data.units).map(u =>
@@ -107,13 +109,14 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
       const res = await fetch(`/api/v1/projects/${id}/map/save`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ canvas_data: { units, aspect } }),
+        body: JSON.stringify({ canvas_data: { units, aspect }, base_version: canvasVersion }),
       })
       const json = await res.json()
       if (!res.ok) {
         setSaveError(json.error?.message ?? `Gagal menyimpan (${res.status})`)
         return false
       }
+      setCanvasVersion(json.data?.canvas_version ?? canvasVersion + 1)
       // Pick up the synced unit rows (ids, progress) so both pages match
       setUnits(prev => mergeDbUnits(prev, json.data?.units))
       if (json.data?.kept_with_history?.length) {
@@ -128,7 +131,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     } finally {
       setSaving(false)
     }
-  }, [id, units, aspect])
+  }, [id, units, aspect, canvasVersion])
 
   // Ctrl+S to save
   useEffect(() => {

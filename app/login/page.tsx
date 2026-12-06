@@ -29,7 +29,10 @@ export default function LoginPage() {
       return
     }
 
-    router.push('/dashboard')
+    // Only same-site paths: block open redirects like //evil.com or /\\evil.com
+    const next = new URLSearchParams(window.location.search).get('next')
+    const safe = next && /^\/(?![/\\])/.test(next) ? next : '/dashboard'
+    router.push(safe)
     router.refresh()
   }
 
