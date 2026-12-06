@@ -19,6 +19,7 @@ interface UnitDetail {
 interface Submission {
   id: string; stage_number: number; review_decision: string | null;
   submitted_at: string; notes: string | null; subtasks_checked: number[]
+  review_reason?: string | null; flag_reason?: string | null
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -39,6 +40,12 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const [filter, setFilter] = useState<string>('all')
   const [loading, setLoading] = useState(true)
   const [aspect, setAspect] = useState(DEFAULT_ASPECT)
+  const [role, setRole] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
+  const [flagFor, setFlagFor] = useState<string | null>(null)
+  const [flagReason, setFlagReason] = useState('')
+  const [flagError, setFlagError] = useState<string | null>(null)
+  const [flagBusy, setFlagBusy] = useState(false)
 
   useEffect(() => {
     fetch(`/api/v1/projects/${id}`)
@@ -47,12 +54,21 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
         if (j.data) {
           setProject(j.data)
           // Geometry from Map Studio + live progress from the units table
-          setUnits(mergeDbUnits(j.data.canvas_data?.units ?? [], j.data.units))
+          const merged = mergeDbUnits(j.data.canvas_data?.units ?? [], j.data.units)
+          setUnits(merged)
+          // ?unit=<db id> comes from a scanned QR sticker: open that unit's panel
+          const want = new URLSearchParams(window.location.search).get('unit')
+          const hit = want ? merged.find(u => u.db_id === want) : null
+          if (hit) setSelectedId(hit.id)
           setAspect(j.data.canvas_data?.aspect ?? DEFAULT_ASPECT)
         }
         setLoading(false)
       })
   }, [id])
+
+  useEffect(() => {
+    fetch('/api/v1/me').then(r => r.json()).then(j => setRole(j.data?.role ?? null)).catch(() => {})
+  }, [])
 
   const selectedDbId = units.find(u => u.id === selectedId)?.db_id
 
@@ -63,10 +79,32 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
       .then(r => r.json())
       .then(j => { if (live) setDetail({ id: selectedDbId, data: j.data ?? null }) })
     return () => { live = false }
-  }, [selectedDbId])
+  }, [selectedDbId, reload])
 
   const unitDetail = detail && detail.id === selectedDbId ? detail.data : null
   const detailMissing = !!selectedId && (!selectedDbId || (detail?.id === selectedDbId && !detail.data))
+
+  async function submitFlag(submissionId: string) {
+    if (!flagReason.trim()) return
+    setFlagBusy(true)
+    setFlagError(null)
+    try {
+      const res = await fetch(`/api/v1/submissions/${submissionId}/flag`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: flagReason }),
+      })
+      const j = await res.json().catch(() => null)
+      if (!res.ok) throw new Error(j?.error?.message ?? 'Gagal menandai')
+      setFlagFor(null)
+      setFlagReason('')
+      setReload(n => n + 1)
+    } catch (e) {
+      setFlagError(e instanceof Error ? e.message : 'Gagal menandai')
+    } finally {
+      setFlagBusy(false)
+    }
+  }
 
   function handleUnitSelect(uid: string | null) {
     setSelectedId(uid)
@@ -95,6 +133,13 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             {stats.pending > 0 && <> · <span style={{ color: 'var(--amber)' }}>{stats.pending} menunggu review</span></>}
           </p>
         </div>
+        {(role === 'owner' || role === 'project_manager') && (
+          <a href={`/api/v1/projects/${id}/qr-pdf`}
+            className="hidden h-8 items-center rounded-md px-3 text-[12px] font-medium sm:flex"
+            style={{ color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
+            QR PDF
+          </a>
+        )}
         <Link href="/review"
           className="hidden h-8 items-center rounded-md px-3 text-[12px] font-medium sm:flex"
           style={{ color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
@@ -234,6 +279,14 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   </div>
                 )}
 
+                {(role === 'owner' || role === 'project_manager' || role === 'koordinator') && selectedDbId && (
+                  <a href={`/api/v1/projects/${id}/units/${selectedDbId}/qr`} target="_blank" rel="noreferrer"
+                    className="block text-center py-1.5 rounded-lg text-[11px]"
+                    style={{ background: 'var(--bg-2)', color: 'var(--t2)', border: '1px solid var(--border)' }}>
+                    🔳 Lihat QR unit
+                  </a>
+                )}
+
                 {/* Submission history */}
                 <div>
                   <p className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--t3)' }}>
@@ -257,6 +310,32 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                           <p className="text-[11px]" style={{ color: 'var(--t3)' }}>
                             {new Date(s.submitted_at).toLocaleDateString('id-ID')}
                           </p>
+                          {s.flag_reason && (
+                            <p className="text-[11px] mt-1" style={{ color: 'var(--amber)' }}>⚑ {s.flag_reason}</p>
+                          )}
+                          {(role === 'owner' || role === 'project_manager' || role === 'koordinator') && (
+                            flagFor === s.id ? (
+                              <div className="mt-2 space-y-1.5">
+                                <textarea value={flagReason} onChange={e => setFlagReason(e.target.value)} rows={2}
+                                  placeholder={role === 'koordinator' ? 'Catatan untuk PM (wajib)…' : 'Alasan review ulang (wajib)…'}
+                                  className="w-full px-2 py-1.5 rounded text-[12px] outline-none resize-none"
+                                  style={{ background: 'var(--bg-1)', border: '1px solid var(--border-md)', color: 'var(--t1)' }} />
+                                {flagError && <p className="text-[11px]" style={{ color: 'var(--red)' }}>{flagError}</p>}
+                                <div className="flex gap-2">
+                                  <button onClick={() => { setFlagFor(null); setFlagError(null) }}
+                                    className="flex-1 py-1 rounded text-[11px]" style={{ background: 'var(--bg-3)', color: 'var(--t2)' }}>Batal</button>
+                                  <button onClick={() => submitFlag(s.id)} disabled={!flagReason.trim() || flagBusy}
+                                    className="flex-1 py-1 rounded text-[11px] font-semibold disabled:opacity-40"
+                                    style={{ background: 'var(--amber)', color: '#000' }}>{flagBusy ? '...' : 'Kirim'}</button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button onClick={() => { setFlagFor(s.id); setFlagReason(''); setFlagError(null) }}
+                                className="mt-1.5 text-[11px] underline" style={{ color: 'var(--t3)' }}>
+                                {role === 'koordinator' ? '⚑ Eskalasi ke PM' : '⚑ Tandai review ulang'}
+                              </button>
+                            )
+                          )}
                         </div>
                       ))}
                     </div>

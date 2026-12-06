@@ -31,7 +31,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!requireRole(ctx, ['owner', 'project_manager'])) return err('Forbidden', 403)
 
   const { id } = await params
-  const { canvas_data } = await request.json()
+  const { canvas_data, base_version } = await request.json()
+  if (!Number.isInteger(base_version) || base_version < 0) return err('base_version is required', 400)
   if (!canvas_data || !Array.isArray(canvas_data.units)) return err('canvas_data.units is required', 400)
 
   const units = canvas_data.units as CanvasUnit[]
@@ -70,8 +71,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const defaultTemplateFor = (type: string): string | null =>
     ((globals.data ?? []) as { id: string; applicable_unit_types: string[] }[]).find(t => t.applicable_unit_types.includes(type))?.id ?? null
 
-  const { error: saveErr } = await supabase.from('projects').update({ canvas_data: stored }).eq('id', id)
+  // Compare-and-swap on canvas_version: a second editor holding an older copy gets 409.
+  const { data: swapped, error: saveErr } = await supabase
+    .from('projects')
+    .update({ canvas_data: stored, canvas_version: base_version + 1 })
+    .eq('id', id)
+    .eq('canvas_version', base_version)
+    .select('canvas_version')
+    .maybeSingle()
   if (saveErr) return err(saveErr.message, 422)
+  if (!swapped) {
+    return err('Peta ini sudah diubah orang lain sejak Anda membukanya. Muat ulang halaman untuk melihat versi terbaru (perubahan Anda belum tersimpan).', 409)
+  }
 
   // ── Sync to the units table ────────────────────────────────────────────────
   const rows = units.map(u => ({
@@ -153,5 +164,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     .select('id, unit_code, custom_label, urgency, status, progress_pct, assigned_subcontractor_id, assigned_supervisor_id, spk_template_id')
     .eq('project_id', id)
 
-  return ok({ id, canvas_data: stored, units: synced ?? [], kept_with_history: kept })
+  return ok({ id, canvas_version: base_version + 1, canvas_data: stored, units: synced ?? [], kept_with_history: kept })
 }

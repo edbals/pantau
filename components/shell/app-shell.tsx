@@ -7,10 +7,11 @@ import { motion } from 'framer-motion'
 import {
   Cctv, LayoutDashboard, ClipboardCheck, FileStack, Map, PenTool, Building2,
   BookOpen, AlertTriangle, Users, Layers, Home, Palette, HardHat, LogOut,
-  Menu, X, ChevronsUpDown, ChevronRight, Contact, Plus,
+  Menu, X, ChevronsUpDown, ChevronRight, Contact, Plus, Settings,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
+import SyncBadge from '@/components/offline/sync-badge'
 import type { UserRole, ProjectStatus } from '@/lib/types/database'
 
 export interface ShellProject {
@@ -37,7 +38,13 @@ const ROLE_LABELS: Record<UserRole, string> = {
   pengawas: 'Pengawas',
 }
 
+const SETTINGS_NAV: NavItem = { href: '/pengaturan', label: 'Pengaturan', sublabel: 'Profil & notifikasi', icon: Settings }
+
 function globalNav(role: UserRole): NavItem[] {
+  return [...baseGlobalNav(role), SETTINGS_NAV]
+}
+
+function baseGlobalNav(role: UserRole): NavItem[] {
   switch (role) {
     case 'owner':
     case 'project_manager':
@@ -267,6 +274,7 @@ function pageTitle(pathname: string): string {
   if (pathname.startsWith('/lapangan/unit')) return 'Laporan Unit'
   if (pathname.startsWith('/lapangan')) return 'Tugas Saya'
   if (pathname === '/projects/new') return 'Proyek Baru'
+  if (pathname.startsWith('/pengaturan')) return 'Pengaturan'
   const sub = pathname.match(/^\/projects\/[^/]+\/?([^/]*)/)?.[1] ?? ''
   const map: Record<string, string> = {
     '': 'Progres Unit', map: 'Map Studio', roster: 'Roster', denah: 'Denah Unit',
@@ -276,8 +284,8 @@ function pageTitle(pathname: string): string {
 }
 
 function Topbar({
-  pathname, projectName, canCreate, onMenu,
-}: { pathname: string; projectName: string | null; canCreate: boolean; onMenu: () => void }) {
+  pathname, projectName, canCreate, isPengawas, onMenu,
+}: { pathname: string; projectName: string | null; canCreate: boolean; isPengawas: boolean; onMenu: () => void }) {
   return (
     <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0d0f14]/80 px-4 backdrop-blur md:px-6">
       <div className="flex min-w-0 items-center gap-2">
@@ -293,6 +301,7 @@ function Topbar({
         <span className="truncate text-[13px] font-semibold text-slate-200">{pageTitle(pathname)}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
+        {isPengawas && <SyncBadge />}
         {canCreate && (
           <Link
             href="/projects/new"
@@ -345,6 +354,7 @@ export default function AppShell({
           pathname={pathname}
           projectName={currentProject?.name ?? null}
           canCreate={user.role === 'owner'}
+          isPengawas={user.role === 'pengawas'}
           onMenu={() => setMobileOpen(true)}
         />
         <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>

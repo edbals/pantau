@@ -18,7 +18,7 @@ export async function GET() {
   const { data, error } = await supabase
     .from('submissions')
     .select(`
-      id, stage_number, subtasks_checked, notes, submitted_at,
+      id, stage_number, subtasks_checked, notes, submitted_at, flag_reason, flagged_at,
       units!inner(id, unit_code, urgency, project_id,
         projects!inner(name, org_id),
         spk_templates(stages)
@@ -51,7 +51,9 @@ export async function GET() {
 
     return {
       id: s.id,
+      unit_id: unit?.id,
       unit_code: unit?.unit_code,
+      flag_reason: s.flag_reason ?? null,
       urgency: unit?.urgency ?? 'normal',
       project_name: project?.name,
       stage_number: s.stage_number,

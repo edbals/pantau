@@ -7,6 +7,7 @@ interface Submission {
   stage_name: string; pengawas_name: string; urgency: string;
   submitted_at: string; subtasks_checked: number[]; notes: string | null
   subcontractor_name: string | null
+  unit_id: string; flag_reason: string | null
   subtasks: { subtask_number: number; description: string }[]
   photos: { id: string; url: string; subtask_number: number | null; caption: string | null }[]
 }
@@ -23,6 +24,9 @@ export default function ReviewPage() {
   const [done, setDone] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [zoom, setZoom] = useState<string | null>(null)
+  // /review?unit=<id> (from a scanned QR sticker) narrows the queue to one unit
+  const [unitFilter, setUnitFilter] = useState<string | null>(() =>
+    typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('unit'))
 
   useEffect(() => {
     fetch('/api/v1/review/queue')
@@ -67,13 +71,17 @@ export default function ReviewPage() {
     return review(id, { review_decision: 'denied', review_reason: denyReason })
   }
 
-  const pending = submissions.filter(s => !done.includes(s.id))
+  const pending = submissions.filter(s => !done.includes(s.id) && (!unitFilter || s.unit_id === unitFilter))
 
   return (
     <div className="min-h-full flex flex-col" style={{ background: 'var(--bg-base)' }}>
       <nav className="h-[46px] flex items-center px-5 gap-3"
         style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--border)' }}>
         <span className="text-[14px] font-medium" style={{ color: 'var(--t1)' }}>Antrian Review</span>
+        {unitFilter && (
+          <button onClick={() => setUnitFilter(null)} className="text-[11px] px-2 py-0.5 rounded-full"
+            style={{ background: 'var(--bg-3)', color: 'var(--t2)' }}>Satu unit ✕</button>
+        )}
         {pending.length > 0 && (
           <span className="text-[11px] px-1.5 py-0.5 rounded-full font-bold"
             style={{ background: 'var(--brand)', color: '#fff' }}>{pending.length}</span>
@@ -144,6 +152,12 @@ export default function ReviewPage() {
               <p className="text-sm mb-6" style={{ color: 'var(--t3)' }}>
                 Dikirim oleh {selected.pengawas_name} · {new Date(selected.submitted_at).toLocaleString('id-ID')}
               </p>
+
+              {selected.flag_reason && (
+                <p className="text-sm mb-4 p-3 rounded-xl" style={{ background: 'rgba(245,158,11,0.12)', color: 'var(--amber)' }}>
+                  ⚑ Ditandai untuk review ulang: {selected.flag_reason}
+                </p>
+              )}
 
               {/* Sub-tasks checked */}
               <div className="rounded-xl p-4 mb-4" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>

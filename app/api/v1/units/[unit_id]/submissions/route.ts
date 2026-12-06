@@ -58,6 +58,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     : null
 
   const supabase = await createClient()
+
+  // Idempotent retry: the offline outbox may re-send a submission whose first attempt actually landed.
+  if (body.id && UUID_RE.test(body.id)) {
+    const { data: prior } = await supabase
+      .from('submissions').select('*').eq('id', body.id).eq('unit_id', unit_id).eq('submitted_by', ctx.user.id).maybeSingle()
+    if (prior) return ok(prior)
+  }
+
   const { data: unit } = await supabase
     .from('units')
     .select('id, project_id, spk_template_id, spk_templates(stages), assigned_subcontractor_id')

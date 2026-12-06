@@ -4,6 +4,7 @@ import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { compressImage } from '@/lib/storage/compress'
+import { sendSubmission, RetryableError, enqueue } from '@/lib/offline/submit'
 
 const STAGE_STATE_LABEL: Record<StageState, string> = {
   approved: 'Disetujui', pending: 'Menunggu review', denied: 'Ditolak, perbaiki', available: 'Siap dikerjakan', locked: 'Terkunci',
@@ -36,6 +37,7 @@ export default function UnitDetailPage({ params }: { params: Promise<{ unit_id: 
   const [photos, setPhotos] = useState<Record<number, File[]>>({})
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [queuedOffline, setQueuedOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [stepLabel, setStepLabel] = useState('')
@@ -64,48 +66,33 @@ export default function UnitDetailPage({ params }: { params: Promise<{ unit_id: 
     }
     setSubmitting(true)
     setError(null)
+    const submissionId = crypto.randomUUID()
     try {
-      const submissionId = crypto.randomUUID()
+      // Compress first: it needs no network, and the outbox stores the small compressed copies.
       const queued = checked.flatMap(n => (photos[n] ?? []).map(file => ({ subtask_number: n, file, photo_id: crypto.randomUUID() })))
-
-      const uploaded: { photo_id: string; subtask_number: number }[] = []
+      let blobs: Blob[] = []
       if (queued.length) {
         setStepLabel('Mengompres foto...')
-        const blobs = await Promise.all(queued.map(q => compressImage(q.file)))
-
-        setStepLabel('Menyiapkan unggahan...')
-        const pre = await fetch('/api/v1/uploads/presign', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            unit_id, submission_id: submissionId,
-            photos: queued.map((q, i) => ({ photo_id: q.photo_id, content_type: 'image/jpeg', size: blobs[i].size })),
-          }),
-        })
-        const preJson = await pre.json().catch(() => null)
-        if (!pre.ok) throw new Error(preJson?.error?.message ?? 'Gagal menyiapkan unggahan foto')
-        const urls = new Map<string, string>((preJson.data.uploads as { photo_id: string; upload_url: string }[]).map(u => [u.photo_id, u.upload_url]))
-
-        for (let i = 0; i < queued.length; i++) {
-          setStepLabel(`Mengunggah foto ${i + 1}/${queued.length}...`)
-          const put = await fetch(urls.get(queued[i].photo_id)!, {
-            method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blobs[i],
-          })
-          if (!put.ok) throw new Error(`Foto ${i + 1} gagal diunggah (${put.status}). Periksa koneksi lalu coba lagi.`)
-          uploaded.push({ photo_id: queued[i].photo_id, subtask_number: queued[i].subtask_number })
-        }
+        blobs = await Promise.all(queued.map(q => compressImage(q.file)))
+      }
+      const payload = {
+        submission_id: submissionId, unit_id, stage_number: activeStage, subtasks_checked: checked, notes,
+        photos: queued.map((q, i) => ({ photo_id: q.photo_id, subtask_number: q.subtask_number, blob: blobs[i] })),
       }
 
-      setStepLabel('Mengirim...')
-      const res = await fetch(`/api/v1/units/${unit_id}/submissions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: submissionId, stage_number: activeStage, subtasks_checked: checked, notes, photos: uploaded }),
-      })
-      const j = await res.json().catch(() => null)
-      if (!res.ok) throw new Error(j?.error?.message ?? 'Gagal mengirim')
-      setSubmitted(true)
-      setTimeout(() => router.push('/lapangan'), 1500)
+      try {
+        await sendSubmission(payload, setStepLabel)
+        setSubmitted(true)
+        setTimeout(() => router.push('/lapangan'), 1500)
+      } catch (e) {
+        if (!(e instanceof RetryableError)) throw e
+        // No connection (or server down): keep it on the device and sync automatically later.
+        await enqueue({
+          ...payload, unit_code: unit!.unit_code, created_at: Date.now(), status: 'pending',
+        })
+        setQueuedOffline(true)
+        setTimeout(() => router.push('/lapangan'), 2000)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal mengirim')
     } finally {
@@ -233,7 +220,12 @@ export default function UnitDetailPage({ params }: { params: Promise<{ unit_id: 
       {activeStage && (
         <div className="sticky bottom-0 w-full p-4"
           style={{ background: 'var(--bg-base)', borderTop: '1px solid var(--border)' }}>
-          {submitted ? (
+          {queuedOffline ? (
+            <div className="w-full py-4 rounded-2xl text-center font-semibold text-sm"
+              style={{ background: 'rgba(245,158,11,0.15)', color: 'var(--amber)', border: '1px solid rgba(245,158,11,0.3)' }}>
+              Tersimpan di perangkat. Akan dikirim otomatis saat ada koneksi.
+            </div>
+          ) : submitted ? (
             <div className="w-full py-4 rounded-2xl text-center font-semibold"
               style={{ background: 'rgba(16,185,129,0.15)', color: 'var(--green)', border: '1px solid rgba(16,185,129,0.3)' }}>
               ✓ Berhasil dikirim ke review!

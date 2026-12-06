@@ -89,5 +89,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
   if (error) return err(error.message, 422)
   if (!data) return err('Forbidden', 403)
+
+  // Go-live: stamp every unit with the link its printed QR sticker opens.
+  if (update.status === 'active') {
+    const { data: units } = await supabase.from('units').select('id').eq('project_id', id).is('qr_code_url', null)
+    const base = (process.env.NEXT_PUBLIC_APP_URL ?? request.nextUrl.origin).replace(/\/$/, '')
+    const rows = (units ?? []) as { id: string }[]
+    for (let i = 0; i < rows.length; i += 50) {
+      await Promise.all(rows.slice(i, i + 50).map(u => supabase.from('units').update({ qr_code_url: `${base}/u/${u.id}` }).eq('id', u.id)))
+    }
+  }
   return ok(data)
 }
