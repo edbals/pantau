@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import MapCanvas, { CanvasUnit, UnitType, GridRect, Tool } from '@/components/map/MapCanvas'
+import { MousePointer2, Pencil, Grid3x3, Trash2, FolderOpen, Save, Rocket, Loader2 } from 'lucide-react'
 import { mergeDbUnits, DEFAULT_ASPECT } from '@/lib/map/units'
 type ConfigTab = 'type' | 'urgency' | 'subcontractor' | 'spk' | 'supervisor'
 
@@ -280,7 +281,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         {/* Upload site plan */}
         <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          {digitizing ? '⏳ Menganalisis...' : <>📂<span className="hidden sm:inline"> Upload Denah</span></>}
+          {digitizing ? <><Loader2 className="size-3.5 animate-spin" /> Menganalisis…</> : <><FolderOpen className="size-3.5" /><span className="hidden sm:inline">Upload denah</span></>}
           <input type="file" className="hidden" accept=".jpg,.jpeg,.png,.heic,.pdf"
             onChange={e => e.target.files?.[0] && handleDigitize(e.target.files[0])} />
         </label>
@@ -288,13 +289,13 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         <button onClick={save} disabled={saving}
           className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
           style={{ background: 'var(--bg-3)', color: saving ? 'var(--t3)' : saved ? 'var(--green)' : 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          {saving ? 'Menyimpan...' : saved ? '✓ Tersimpan' : '💾 Simpan'}
+          <span className="flex items-center gap-1.5">{saving ? 'Menyimpan…' : saved ? '✓ Tersimpan' : <><Save className="size-3.5" />Simpan</>}</span>
         </button>
 
         <button onClick={goLive}
           className="px-3 md:px-4 py-1.5 rounded-lg text-[12px] font-semibold text-white whitespace-nowrap flex-shrink-0"
-          style={{ background: 'var(--green)', boxShadow: '0 0 12px rgba(16,185,129,0.3)' }}>
-          🚀 Go Live
+          style={{ background: 'var(--green)' }}>
+          <span className="flex items-center gap-1.5"><Rocket className="size-3.5" />Go Live</span>
         </button>
       </div>
 
@@ -304,10 +305,10 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
         <div className="md:w-16 flex flex-row md:flex-col items-center justify-center md:justify-start px-2 py-1.5 md:py-3 gap-1 flex-shrink-0 order-1 md:order-none"
           style={{ background: 'var(--bg-1)', borderRight: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
           {([
-            { t: 'select' as Tool, icon: '↖', label: 'Pilih',  tip: 'Pilih & geser (V)' },
-            { t: 'draw'   as Tool, icon: '✏️', label: 'Gambar', tip: 'Gambar unit (R)' },
-            { t: 'grid'   as Tool, icon: '▦',  label: 'Grid',   tip: 'Grid blok otomatis (G)' },
-            { t: 'delete' as Tool, icon: '🗑',  label: 'Hapus',  tip: 'Hapus unit (D)' },
+            { t: 'select' as Tool, icon: <MousePointer2 className="size-4" />, label: 'Pilih',  tip: 'Pilih & geser (V)' },
+            { t: 'draw'   as Tool, icon: <Pencil className="size-4" />, label: 'Gambar', tip: 'Gambar unit (R)' },
+            { t: 'grid'   as Tool, icon: <Grid3x3 className="size-4" />, label: 'Grid',   tip: 'Grid blok otomatis (G)' },
+            { t: 'delete' as Tool, icon: <Trash2 className="size-4" />, label: 'Hapus',  tip: 'Hapus unit (D)' },
           ]).map(({ t, icon, label, tip }) => (
             <button key={t} onClick={() => setTool(t)} title={tip}
               className="w-14 flex flex-col items-center gap-0.5 py-1.5 rounded-lg transition-all"
@@ -316,8 +317,8 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                 border: tool === t ? '1px solid rgba(124,58,237,0.3)' : '1px solid transparent',
                 color: tool === t ? 'var(--accent-2)' : 'var(--t3)',
               }}>
-              <span className="text-[16px] leading-none">{icon}</span>
-              <span className="text-[9px] font-medium leading-none">{label}</span>
+              {icon}
+              <span className="text-[10px] font-medium leading-none">{label}</span>
             </button>
           ))}
 

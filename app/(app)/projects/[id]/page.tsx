@@ -85,60 +85,48 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   return (
     <div className="h-full flex flex-col overflow-hidden" style={{ background: 'var(--bg-base)' }}>
 
-      {/* Nav */}
-      <nav className="min-h-[46px] flex items-center px-3 md:px-5 gap-2 md:gap-3 flex-shrink-0"
-        style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--border)' }}>
-        <span className="text-[14px] font-medium truncate min-w-0" style={{ color: 'var(--t1)' }}>{project?.name ?? '...'}</span>
-        <div className="flex-1" />
-        <Link href={`/projects/${id}/map`}
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
-          style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          ✏️ <span className="hidden sm:inline">Edit </span>Peta
-        </Link>
+      {/* Header: title, one quiet summary line, actions */}
+      <header className="flex flex-shrink-0 items-center gap-3 px-4 py-3 md:px-6"
+        style={{ borderBottom: '1px solid var(--border)' }}>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[15px] font-semibold" style={{ color: 'var(--t1)' }}>{project?.name ?? '…'}</h1>
+          <p className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--t2)' }}>
+            {stats.total} unit · {stats.avgProgress}% rata-rata · {stats.completed} selesai
+            {stats.pending > 0 && <> · <span style={{ color: 'var(--amber)' }}>{stats.pending} menunggu review</span></>}
+          </p>
+        </div>
         <Link href="/review"
-          className="px-3 py-1.5 rounded-lg text-[12px] font-medium whitespace-nowrap flex-shrink-0"
-          style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          📋 Review
+          className="hidden h-8 items-center rounded-md px-3 text-[12px] font-medium sm:flex"
+          style={{ color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
+          Review
         </Link>
-      </nav>
-
-      {/* KPI strip */}
-      <div className="grid grid-cols-3 sm:grid-cols-5 gap-px flex-shrink-0" style={{ background: 'var(--border)', borderBottom: '1px solid var(--border)' }}>
-        {[
-          { label: 'Total Unit', value: stats.total, color: 'var(--t1)' },
-          { label: 'Progres Rata-rata', value: `${stats.avgProgress}%`, color: 'var(--accent-2)' },
-          { label: 'Selesai', value: stats.completed, color: 'var(--green)' },
-          { label: 'Menunggu Review', value: stats.pending, color: 'var(--amber)' },
-          { label: 'Berjalan', value: stats.inProgress, color: 'var(--blue)' },
-        ].map(s => (
-          <div key={s.label} className="min-w-0 px-3 md:px-4 py-2 md:py-2.5" style={{ background: 'var(--bg-1)' }}>
-            <p className="text-[9px] md:text-[10px] uppercase tracking-wider mb-0.5 truncate" style={{ color: 'var(--t3)' }}>{s.label}</p>
-            <p className="text-lg font-bold" style={{ color: s.color }}>{s.value}</p>
-          </div>
-        ))}
-      </div>
+        <Link href={`/projects/${id}/map`}
+          className="flex h-8 items-center rounded-md px-3 text-[12px] font-medium"
+          style={{ color: 'var(--t1)', background: 'var(--bg-3)' }}>
+          Edit peta
+        </Link>
+      </header>
 
       <div className="relative flex flex-1 overflow-hidden">
 
         {/* Map */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Filters */}
-          <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0 overflow-x-auto"
-            style={{ background: 'var(--bg-1)', borderBottom: '1px solid var(--border)' }}>
+          <div className="flex items-center gap-1 px-4 py-2 md:px-6 flex-shrink-0 overflow-x-auto">
             {[
               { key: 'all', label: 'Semua' },
               { key: 'not_started', label: 'Belum Mulai' },
               { key: 'in_progress', label: 'Berjalan' },
               { key: 'pending_review', label: 'Review' },
               { key: 'completed', label: 'Selesai' },
-              { key: 'critical', label: '🔴 Kritis' },
-              { key: 'high', label: '🟡 Tinggi' },
+              { key: 'critical', label: 'Kritis' },
+              { key: 'high', label: 'Tinggi' },
             ].map(f => (
               <button key={f.key} onClick={() => setFilter(f.key)}
-                className="px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap flex-shrink-0"
+                className="h-7 px-3 rounded-full text-[12px] font-medium whitespace-nowrap flex-shrink-0 transition-colors active:scale-95"
                 style={{
-                  background: filter === f.key ? 'var(--brand)' : 'var(--bg-3)',
-                  color: filter === f.key ? '#fff' : 'var(--t2)',
+                  background: filter === f.key ? 'var(--t1)' : 'transparent',
+                  color: filter === f.key ? 'var(--bg-base)' : 'var(--t2)',
                 }}>
                 {f.label}
               </button>
@@ -152,8 +140,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             ) : filteredUnits.length === 0 ? (
               <div className="h-full flex items-center justify-center text-center p-8">
                 <div>
-                  <div className="text-4xl mb-3">🗺️</div>
-                  <p className="font-medium mb-1" style={{ color: 'var(--t2)' }}>
+                                    <p className="font-medium mb-1" style={{ color: 'var(--t2)' }}>
                     {units.length === 0 ? 'Peta belum dibuat' : 'Tidak ada unit yang cocok'}
                   </p>
                   {units.length === 0 && (
@@ -174,49 +161,23 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
             )}
           </div>
 
-          {/* Legend */}
-          <div className="flex items-center gap-x-5 gap-y-1 px-4 py-2 flex-shrink-0 overflow-x-auto whitespace-nowrap md:flex-wrap"
-            style={{ background: 'var(--bg-1)', borderTop: '1px solid var(--border)' }}>
-
-            {/* Progress fill */}
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--t3)' }}>Progres:</span>
-              {[
-                { color: 'rgba(156,163,175,0.4)', label: '1–24%' },
-                { color: 'rgba(45,212,191,0.35)', label: '25–49%' },
-                { color: 'rgba(20,184,166,0.5)', label: '50–74%' },
-                { color: 'rgba(13,148,136,0.6)', label: '75–99%' },
-                { color: 'rgba(16,185,129,0.7)', label: '100%' },
-              ].map(l => (
-                <div key={l.label} className="flex items-center gap-1">
-                  <span className="w-3 h-3 rounded-sm" style={{ background: l.color, border: '1px solid rgba(255,255,255,0.08)' }} />
-                  <span className="text-[10px]" style={{ color: 'var(--t3)' }}>{l.label}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="w-px h-3" style={{ background: 'var(--border-md)' }} />
-
-            {/* Top line = urgency */}
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--t3)' }}>Urgensi (atas):</span>
-              <div className="flex items-center gap-1">
-                <span className="w-5 h-[3px] rounded-full inline-block" style={{ background: '#F59E0B' }} />
-                <span className="text-[10px]" style={{ color: 'var(--t3)' }}>Tinggi</span>
+          {/* Legend: just the progress scale; urgency/subkon are visible on the tiles */}
+          <div className="flex items-center gap-3 px-4 py-2 md:px-6 flex-shrink-0 overflow-x-auto whitespace-nowrap"
+            style={{ borderTop: '1px solid var(--border)' }}>
+            <span className="text-[11px]" style={{ color: 'var(--t3)' }}>Progres</span>
+            {[
+              { color: 'rgba(156,163,175,0.4)', label: '1–24%' },
+              { color: 'rgba(45,212,191,0.35)', label: '25–49%' },
+              { color: 'rgba(20,184,166,0.5)', label: '50–74%' },
+              { color: 'rgba(13,148,136,0.6)', label: '75–99%' },
+              { color: 'rgba(16,185,129,0.7)', label: '100%' },
+            ].map(l => (
+              <div key={l.label} className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-sm" style={{ background: l.color }} />
+                <span className="text-[11px]" style={{ color: 'var(--t3)' }}>{l.label}</span>
               </div>
-              <div className="flex items-center gap-1">
-                <span className="w-5 h-[4px] rounded-full inline-block" style={{ background: '#EF4444' }} />
-                <span className="text-[10px]" style={{ color: 'var(--t3)' }}>Kritis</span>
-              </div>
-            </div>
-
-            <div className="w-px h-3" style={{ background: 'var(--border-md)' }} />
-
-            {/* Bottom line = subcon */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'var(--t3)' }}>Subkon (bawah):</span>
-              <span className="text-[10px]" style={{ color: 'var(--t3)' }}>warna sesuai subkontraktor</span>
-            </div>
+            ))}
+            <span className="ml-2 text-[11px]" style={{ color: 'var(--t3)' }}>Garis atas: urgensi · bawah: subkon</span>
           </div>
         </div>
 

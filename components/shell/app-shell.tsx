@@ -7,7 +7,7 @@ import { motion } from 'framer-motion'
 import {
   Cctv, LayoutDashboard, ClipboardCheck, FileStack, Map, PenTool, Building2,
   BookOpen, AlertTriangle, Users, Layers, Home, Palette, HardHat, LogOut,
-  Menu, X, ChevronsUpDown, Contact, Plus,
+  Menu, X, ChevronsUpDown, ChevronRight, Contact, Plus,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
@@ -105,31 +105,22 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
     <Link
       href={item.href}
       onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
       className={cn(
-        'group relative flex w-full items-center gap-3 rounded-sm px-3 py-2 text-left transition-colors duration-150 active:scale-[0.98]',
-        active ? 'text-primary' : 'text-slate-500 hover:bg-white/[0.04] hover:text-slate-300',
+        'relative flex h-9 w-full items-center gap-2.5 rounded-md px-3 text-[13px] font-medium transition-colors duration-150 active:scale-[0.98]',
+        active ? 'text-slate-50' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200',
       )}
     >
       {active && (
         <motion.div
           layoutId="sidebar-active"
-          className="absolute inset-0 rounded-sm bg-primary/15"
-          transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }}
+          className="absolute inset-0 rounded-md bg-white/[0.07]"
+          transition={{ type: 'spring', bounce: 0.15, duration: 0.3 }}
         />
       )}
-      <Icon className={cn('relative size-4 shrink-0', active ? 'text-primary' : 'text-slate-600 group-hover:text-slate-400')} />
-      <div className="relative min-w-0 flex-1">
-        <p className={cn('flex items-center gap-1.5 text-[13px] font-semibold', active ? 'text-primary' : 'text-slate-300')}>
-          {item.label}
-          {item.preview && (
-            <span className="rounded-sm bg-white/[0.06] px-1 py-px text-[8px] font-bold uppercase tracking-wider text-slate-500">
-              Contoh
-            </span>
-          )}
-        </p>
-        <p className="text-[10px] text-slate-600">{item.sublabel}</p>
-      </div>
-      {active && <div className="relative ml-auto size-1.5 rounded-full bg-primary" />}
+      <Icon className={cn('relative size-4 shrink-0', active ? 'text-primary' : 'text-slate-500')} />
+      <span className="relative truncate">{item.label}</span>
+      {item.preview && <span className="relative ml-auto text-[10px] text-slate-600">contoh</span>}
     </Link>
   )
 }
@@ -149,8 +140,6 @@ function Sidebar({
 
   const global = globalNav(user.role)
   const projectItems = currentProject ? projectNav(user.role, currentProject.id) : []
-  const activeCount = projects.filter(p => p.status === 'active').length
-  const totalUnits = projects.reduce((n, p) => n + p.unit_count, 0)
 
   async function signOut() {
     const supabase = createClient()
@@ -160,19 +149,18 @@ function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-white/[0.07] bg-[#0d0f14]">
+    <aside className="flex h-full w-64 max-w-[85vw] shrink-0 flex-col border-r border-white/[0.07] bg-[#0d0f14]">
       {/* Brand */}
       <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.07] px-4">
         <span className="flex size-7 items-center justify-center rounded-md bg-primary text-white">
           <Cctv className="size-4" />
         </span>
         <span className="text-[15px] font-bold tracking-tight text-slate-50">Pantau</span>
-        <span className="ml-auto flex size-2 animate-pulse rounded-full bg-emerald-400" />
-      </div>
+              </div>
 
       {/* Project context */}
-      <div className="relative shrink-0 border-b border-white/[0.07] px-4 py-4">
-        <p className="text-[10px] font-medium uppercase tracking-wider text-slate-600">Proyek Aktif</p>
+      <div className="relative shrink-0 border-b border-white/[0.07] px-4 py-3">
+        <p className="text-[11px] text-slate-500">Proyek</p>
         {currentProject ? (
           <button
             onClick={() => setPickerOpen(o => !o)}
@@ -184,19 +172,6 @@ function Sidebar({
         ) : (
           <p className="mt-1 text-[13px] text-slate-500">Belum ada proyek</p>
         )}
-        <div className="mt-3 flex gap-4">
-          {[
-            { label: 'Aktif', value: activeCount },
-            { label: 'Proyek', value: projects.length },
-            { label: 'Unit', value: totalUnits },
-          ].map(s => (
-            <div key={s.label}>
-              <p className="text-[16px] font-bold tracking-tight text-slate-50">{s.value}</p>
-              <p className="text-[9px] uppercase tracking-wider text-slate-600">{s.label}</p>
-            </div>
-          ))}
-        </div>
-
         {pickerOpen && projects.length > 0 && (
           <div className="absolute left-2 right-2 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-md border border-white/[0.08] bg-[#12141b] p-1 shadow-xl">
             {projects.map(p => (
@@ -221,14 +196,14 @@ function Sidebar({
 
       {/* Nav */}
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3">
-        <p className="mb-1 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Tampilan</p>
+        <p className="mb-1 px-2 text-[11px] text-slate-600">Menu</p>
         {global.map(item => (
           <NavLink key={item.href} item={item} active={isActive(pathname, item.href, false)} onNavigate={onNavigate} />
         ))}
 
         {projectItems.length > 0 && (
           <>
-            <p className="mb-1 mt-4 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Proyek</p>
+            <p className="mb-1 mt-5 px-2 text-[11px] text-slate-600">Proyek ini</p>
             {projectItems.filter(i => !i.preview).map(item => (
               <NavLink
                 key={item.href}
@@ -241,27 +216,21 @@ function Sidebar({
           </>
         )}
 
-        {projectItems.some(i => i.preview) && (
-          <>
-            <p className="mb-1 mt-4 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Contoh · data sample</p>
-            {projectItems.filter(i => i.preview).map(item => (
-              <NavLink
-                key={item.href}
-                item={item}
-                active={isActive(pathname, item.href, false)}
-                onNavigate={onNavigate}
-              />
-            ))}
-          </>
-        )}
-
-        {isLeader && (
-          <>
-            <p className="mb-1 mt-4 px-2 text-[10px] font-medium uppercase tracking-wider text-slate-700">Playground</p>
-            {PLAYGROUND.map(item => (
-              <NavLink key={item.href} item={item} active={false} onNavigate={onNavigate} />
-            ))}
-          </>
+        {(projectItems.some(i => i.preview) || isLeader) && (
+          <details className="group mt-5">
+            <summary className="flex cursor-pointer list-none items-center gap-1 px-2 text-[11px] text-slate-600 hover:text-slate-400 [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
+              Contoh &amp; eksperimen
+            </summary>
+            <div className="mt-1 flex flex-col gap-0.5">
+              {projectItems.filter(i => i.preview).map(item => (
+                <NavLink key={item.href} item={item} active={isActive(pathname, item.href, false)} onNavigate={onNavigate} />
+              ))}
+              {isLeader && PLAYGROUND.map(item => (
+                <NavLink key={item.href} item={item} active={false} onNavigate={onNavigate} />
+              ))}
+            </div>
+          </details>
         )}
       </nav>
 
@@ -273,7 +242,7 @@ function Sidebar({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[12px] font-semibold text-slate-300">{user.name}</p>
-            <p className="text-[10px] text-slate-600">{ROLE_LABELS[user.role]}</p>
+            <p className="text-[11px] text-slate-500">{ROLE_LABELS[user.role]}</p>
           </div>
           <button
             onClick={signOut}
@@ -315,25 +284,19 @@ function Topbar({
         <button onClick={onMenu} className="-ml-1 rounded p-1.5 text-slate-400 hover:bg-white/[0.06] md:hidden" aria-label="Menu">
           <Menu className="size-4" />
         </button>
-        <span className="hidden text-[10px] font-medium uppercase tracking-wider text-slate-600 sm:inline">Pantau</span>
         {projectName && pathname.startsWith('/projects/') && pathname !== '/projects/new' && (
           <>
+            <span className="hidden truncate text-[13px] text-slate-500 sm:inline">{projectName}</span>
             <span className="hidden text-slate-700 sm:inline">/</span>
-            <span className="hidden truncate text-[12px] text-slate-400 sm:inline">{projectName}</span>
           </>
         )}
-        <span className="hidden text-slate-700 sm:inline">/</span>
         <span className="truncate text-[13px] font-semibold text-slate-200">{pageTitle(pathname)}</span>
       </div>
       <div className="flex shrink-0 items-center gap-3">
-        <span className="hidden items-center gap-1.5 text-[11px] text-slate-600 sm:flex">
-          <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-          Realtime aktif
-        </span>
         {canCreate && (
           <Link
             href="/projects/new"
-            className="flex items-center gap-1 rounded-sm border border-white/[0.08] bg-primary px-3 py-1.5 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-primary/90 active:scale-95"
+            className="flex items-center gap-1 rounded-md bg-primary px-3 py-1.5 text-[12px] font-semibold text-white transition-colors duration-150 hover:bg-primary/90 active:scale-95"
           >
             <Plus className="size-3.5" />
             <span className="hidden sm:inline">Proyek Baru</span>
