@@ -127,7 +127,7 @@ function NavLink({ item, active, onNavigate }: { item: NavItem; active: boolean;
       )}
       <Icon className={cn('relative size-4 shrink-0', active ? 'text-primary' : 'text-slate-500')} />
       <span className="relative truncate">{item.label}</span>
-      {item.preview && <span className="relative ml-auto text-[10px] text-slate-600">contoh</span>}
+      {item.preview && <span className="relative ml-auto text-[11px] text-slate-600">contoh</span>}
     </Link>
   )
 }
@@ -191,7 +191,7 @@ function Sidebar({
                   p.id === currentProject?.id ? 'text-primary' : 'text-slate-300',
                 )}
               >
-                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-slate-500">
+                <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] font-bold text-slate-500">
                   {p.project_code}
                 </span>
                 <span className="truncate">{p.name}</span>
@@ -289,7 +289,7 @@ function Topbar({
   return (
     <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#0d0f14]/80 px-4 backdrop-blur md:px-6">
       <div className="flex min-w-0 items-center gap-2">
-        <button onClick={onMenu} className="-ml-1 rounded p-1.5 text-slate-400 hover:bg-white/[0.06] md:hidden" aria-label="Menu">
+        <button onClick={onMenu} className="-ml-2 flex size-11 items-center justify-center rounded-md text-slate-400 hover:bg-white/[0.06] md:hidden" aria-label="Menu">
           <Menu className="size-4" />
         </button>
         {projectName && pathname.startsWith('/projects/') && pathname !== '/projects/new' && (

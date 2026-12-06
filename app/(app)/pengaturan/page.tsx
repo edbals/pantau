@@ -113,7 +113,7 @@ export default function PengaturanPage() {
   return (
     <div className="max-w-xl mx-auto p-4 md:p-6 space-y-5" style={{ background: 'var(--bg-base)' }}>
       <section className="rounded-2xl p-4 space-y-3" style={card}>
-        <h2 className="text-[13px] font-semibold uppercase tracking-wider" style={{ color: 'var(--t3)' }}>Profil</h2>
+        <h2 className="text-[13px] font-semibold" style={{ color: 'var(--t3)' }}>Profil</h2>
         <div>
           <label className="block text-[11px] mb-1" style={{ color: 'var(--t3)' }}>Email</label>
           <p className="text-sm" style={{ color: 'var(--t2)' }}>{me.email} · {ROLE_LABEL[me.role] ?? me.role}</p>
@@ -139,7 +139,7 @@ export default function PengaturanPage() {
 
       {projects.length > 0 && (
         <section className="rounded-2xl p-4 space-y-3" style={card}>
-          <h2 className="text-[13px] font-semibold uppercase tracking-wider" style={{ color: 'var(--t3)' }}>Notifikasi Telegram</h2>
+          <h2 className="text-[13px] font-semibold" style={{ color: 'var(--t3)' }}>Notifikasi Telegram</h2>
           <p className="text-[12px]" style={{ color: 'var(--t3)' }}>
             Tambahkan bot Pantau ke grup Telegram proyek, lalu isi Chat ID grup. Setiap penolakan dikirim ke grup ini.
           </p>

@@ -118,7 +118,7 @@ export function CommandCenter({
                     {a.action}{" "}
                     <span className="text-primary">{a.target}</span>
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-600">{a.projectName} · {a.time}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-600">{a.projectName} · {a.time}</p>
                 </div>
                 {a.status === "warn" && <XCircle className="mt-0.5 size-3 shrink-0 text-red-400" />}
                 {a.status === "ok" && <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-emerald-400" />}

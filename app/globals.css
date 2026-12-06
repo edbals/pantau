@@ -176,3 +176,19 @@ html, body {
 ::-webkit-scrollbar          { width: 4px; height: 4px; }
 ::-webkit-scrollbar-thumb    { background: var(--bg-3); border-radius: 4px; }
 ::-webkit-scrollbar-track    { background: transparent; }
+
+/* Motion: strong ease-out, short durations, press feedback, respect reduced motion.
+   (Emil Kowalski: ease-out for entering/UI, <300ms, never animate from scale(0).) */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); }
+button, a, [role="button"] {
+  transition-timing-function: var(--ease-out);
+  touch-action: manipulation;
+}
+button:not(:disabled):active, a[class*="rounded"]:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+/* Apple HIG: 44pt minimum touch target on touch devices */
+@media (pointer: coarse) {
+  button, [role="button"], summary { min-height: 40px; }
+}

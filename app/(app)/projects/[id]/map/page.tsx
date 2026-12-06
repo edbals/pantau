@@ -411,7 +411,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                 color: tool === t ? 'var(--accent-2)' : 'var(--t3)',
               }}>
               {icon}
-              <span className="text-[10px] font-medium leading-none">{label}</span>
+              <span className="text-[11px] font-medium leading-none">{label}</span>
             </button>
           ))}
 
@@ -419,7 +419,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
 
           <div className="text-center px-1">
             <div className="text-[13px] font-bold" style={{ color: 'var(--t1)' }}>{units.length}</div>
-            <div className="text-[8px]" style={{ color: 'var(--t3)' }}>unit</div>
+            <div className="text-[11px]" style={{ color: 'var(--t3)' }}>unit</div>
           </div>
         </div>
 
@@ -509,7 +509,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             <div className="absolute inset-0 flex items-center justify-center"
               style={{ background: 'rgba(8,10,16,0.75)' }}>
               <div className="text-center">
-                <div className="text-3xl mb-3 animate-pulse">🤖</div>
+                
                 <p className="text-sm font-medium" style={{ color: 'var(--t1)' }}>Gemini sedang menganalisis denah...</p>
                 <p className="text-xs mt-1" style={{ color: 'var(--t3)' }}>Biasanya 5–15 detik</p>
               </div>
@@ -574,7 +574,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             {/* Selected unit info */}
             {selected && (
               <div className="mb-4 pb-4" style={{ borderBottom: '1px solid var(--border)' }}>
-                <p className="text-[10px] font-semibold tracking-widest uppercase mb-2" style={{ color: 'var(--t3)' }}>
+                <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--t3)' }}>
                   Unit Dipilih
                 </p>
                 <div className="flex gap-2 mb-2">
@@ -609,10 +609,10 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                 {units.length > 0 && (
                   <>
                     <div className="flex items-center justify-between mb-2">
-                      <p className="text-[10px] font-semibold tracking-widest uppercase" style={{ color: 'var(--t3)' }}>
+                      <p className="text-[11px] font-semibold" style={{ color: 'var(--t3)' }}>
                         Daftar Unit
                       </p>
-                      <span className="text-[10px]" style={{ color: 'var(--t3)' }}>
+                      <span className="text-[11px]" style={{ color: 'var(--t3)' }}>
                         {units.filter(u => u.label).length}/{units.length} bernama
                       </span>
                     </div>
@@ -733,14 +733,14 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                         color: 'var(--t1)',
                       }}>
                       <span className="block font-medium">{t.name}</span>
-                      <span className="block text-[10px]" style={{ color: fits ? 'var(--t3)' : 'var(--amber)' }}>
+                      <span className="block text-[11px]" style={{ color: fits ? 'var(--t3)' : 'var(--amber)' }}>
                         {t.total_stages} tahap · {t.total_subtasks} sub-tugas{fits ? '' : ' · tipe unit tidak cocok'}
                       </span>
                     </button>
                   )
                 })}
                 {!selected && <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>Pilih unit di kanvas, lalu pilih template</p>}
-                <p className="text-[10px]" style={{ color: 'var(--t3)' }}>
+                <p className="text-[11px]" style={{ color: 'var(--t3)' }}>
                   Unit tanpa pilihan otomatis memakai template global sesuai tipenya saat disimpan.
                 </p>
                 <Link href="/spk"
@@ -777,7 +777,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
                 {assignables.pengawas.length > 0 && !selected && (
                   <p className="text-[11px] text-center" style={{ color: 'var(--t3)' }}>Pilih unit di kanvas, lalu pilih pengawas</p>
                 )}
-                <p className="text-[10px]" style={{ color: 'var(--t3)' }}>Penugasan disimpan saat menekan Simpan.</p>
+                <p className="text-[11px]" style={{ color: 'var(--t3)' }}>Penugasan disimpan saat menekan Simpan.</p>
               </div>
             )}
           </div>

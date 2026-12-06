@@ -104,7 +104,7 @@ function IssueDetail({ issue, onClose }: { issue: Issue; onClose: () => void }) 
           <div className="flex items-center gap-2 text-sm">
             <span className="w-20 shrink-0 text-xs text-white/30">Penanggung</span>
             <span className="flex items-center gap-1.5 text-xs text-white/60">
-              <div className="flex size-5 items-center justify-center rounded-full text-[9px] font-bold" style={{ background: "oklch(0.34 0.08 290)", color: "oklch(0.93 0.04 290)" }}>
+              <div className="flex size-5 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: "oklch(0.34 0.08 290)", color: "oklch(0.93 0.04 290)" }}>
                 {issue.initials}
               </div>
               {issue.assignee}
@@ -175,7 +175,7 @@ export default function IssuesView({ projectId }: { projectId: string }) {
               >
                 {f.label}
                 {f.key !== "all" && (
-                  <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] tabular-nums">
+                  <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[11px] tabular-nums">
                     {counts[f.key as Status] ?? 0}
                   </span>
                 )}

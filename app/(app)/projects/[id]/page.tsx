@@ -275,7 +275,7 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                       color: unitDetail.urgency === 'critical' ? 'var(--red)' : 'var(--amber)',
                       border: `1px solid ${unitDetail.urgency === 'critical' ? 'rgba(239,68,68,0.3)' : 'rgba(245,158,11,0.3)'}`,
                     }}>
-                    {unitDetail.urgency === 'critical' ? '🔴 Urgensi Kritis' : '🟡 Urgensi Tinggi'}
+                    {unitDetail.urgency === 'critical' ? 'Urgensi kritis' : 'Urgensi tinggi'}
                   </div>
                 )}
 
@@ -283,13 +283,13 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
                   <a href={`/api/v1/projects/${id}/units/${selectedDbId}/qr`} target="_blank" rel="noreferrer"
                     className="block text-center py-1.5 rounded-lg text-[11px]"
                     style={{ background: 'var(--bg-2)', color: 'var(--t2)', border: '1px solid var(--border)' }}>
-                    🔳 Lihat QR unit
+                    Lihat QR unit
                   </a>
                 )}
 
                 {/* Submission history */}
                 <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--t3)' }}>
+                  <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--t3)' }}>
                     Riwayat Submisi
                   </p>
                   {(unitDetail.unit_submissions ?? []).length === 0 ? (

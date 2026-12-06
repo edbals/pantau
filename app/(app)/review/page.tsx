@@ -95,7 +95,6 @@ export default function ReviewPage() {
             <div className="p-6 text-center" style={{ color: 'var(--t3)' }}>Memuat...</div>
           ) : pending.length === 0 ? (
             <div className="p-8 text-center">
-              <div className="text-4xl mb-3">✅</div>
               <p className="font-medium mb-1" style={{ color: 'var(--t2)' }}>Semua sudah diulas</p>
               <p className="text-sm" style={{ color: 'var(--t3)' }}>Tidak ada submisi yang perlu diulas</p>
             </div>
@@ -112,12 +111,12 @@ export default function ReviewPage() {
                     {s.unit_code} — Tahap {s.stage_number}
                   </span>
                   {s.urgency !== 'normal' && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
+                    <span className="text-[11px] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
                       style={{
                         background: s.urgency === 'critical' ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
                         color: s.urgency === 'critical' ? 'var(--red)' : 'var(--amber)',
                       }}>
-                      {s.urgency === 'critical' ? '🔴 Kritis' : '🟡 Tinggi'}
+                      {s.urgency === 'critical' ? 'Kritis' : 'Tinggi'}
                     </span>
                   )}
                 </div>
@@ -139,7 +138,6 @@ export default function ReviewPage() {
           {!selected ? (
             <div className="h-full flex items-center justify-center">
               <div className="text-center">
-                <div className="text-4xl mb-3">👈</div>
                 <p className="text-sm" style={{ color: 'var(--t3)' }}>Pilih submisi di sebelah kiri</p>
               </div>
             </div>
@@ -161,7 +159,7 @@ export default function ReviewPage() {
 
               {/* Sub-tasks checked */}
               <div className="rounded-xl p-4 mb-4" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>
-                <p className="text-[10px] font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--t3)' }}>
+                <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--t3)' }}>
                   Sub-tugas Selesai ({selected.subtasks_checked.length})
                 </p>
                 <div className="space-y-1.5">
@@ -175,7 +173,7 @@ export default function ReviewPage() {
               </div>
 
               <div className="rounded-xl p-4 mb-4" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>
-                <p className="text-[10px] font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--t3)' }}>
+                <p className="text-[11px] font-semibold mb-3" style={{ color: 'var(--t3)' }}>
                   Foto Bukti ({selected.photos.length})
                   {selected.subcontractor_name ? ` · Subkon: ${selected.subcontractor_name}` : ''}
                 </p>
@@ -196,7 +194,7 @@ export default function ReviewPage() {
 
               {selected.notes && (
                 <div className="rounded-xl p-4 mb-6" style={{ background: 'var(--bg-1)', border: '1px solid var(--border)' }}>
-                  <p className="text-[10px] font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--t3)' }}>Catatan</p>
+                  <p className="text-[11px] font-semibold mb-2" style={{ color: 'var(--t3)' }}>Catatan</p>
                   <p className="text-sm" style={{ color: 'var(--t1)' }}>{selected.notes}</p>
                 </div>
               )}

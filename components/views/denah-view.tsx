@@ -148,7 +148,7 @@ function IssuePin({ issue, onClick, selected }: { issue: Issue; onClick: () => v
         transition={{ type: "spring", bounce: 0.4, duration: 0.3 }}
         className={cn("relative flex size-5 items-center justify-center rounded-full", meta.bg)}
       >
-        <span className="text-[9px] text-white font-bold">!</span>
+        <span className="text-[11px] text-white font-bold">!</span>
         {issue.level === "critical" && (
           <span className={cn("absolute inset-0 animate-ping rounded-full opacity-60", meta.bg)} />
         )}
@@ -181,7 +181,7 @@ function RoomCell({ room, selected, onClick }: { room: Room; selected: boolean; 
     >
       {/* Room label */}
       <div className="absolute inset-0 flex flex-col items-center justify-center p-1 gap-0.5">
-        <span className={cn("text-[9px] font-semibold leading-tight text-center", selected ? "text-primary" : meta.color)}>
+        <span className={cn("text-[11px] font-semibold leading-tight text-center", selected ? "text-primary" : meta.color)}>
           {room.label}
         </span>
         {/* Progress bar */}
@@ -191,10 +191,10 @@ function RoomCell({ room, selected, onClick }: { room: Room; selected: boolean; 
             style={{ width: `${room.completion}%` }}
           />
         </div>
-        <span className="text-[8px] text-white/30">{room.completion}%</span>
+        <span className="text-[11px] text-white/30">{room.completion}%</span>
         {issueCount > 0 && (
           <span className={cn(
-            "absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full text-[8px] font-bold text-white",
+            "absolute top-1 right-1 flex size-3.5 items-center justify-center rounded-full text-[11px] font-bold text-white",
             hasCritical ? "bg-red-500" : "bg-amber-500"
           )}>
             {issueCount}
@@ -259,7 +259,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                   <span className={cn("text-xl font-bold", s.crit ? "text-red-400" : s.warn ? "text-amber-400" : "text-slate-100")}>
                     {s.value}
                   </span>
-                  <span className="text-[9px] text-slate-600">{s.label}</span>
+                  <span className="text-[11px] text-slate-600">{s.label}</span>
                 </div>
               ))}
             </div>
@@ -268,7 +268,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
             <div className="flex flex-wrap gap-1.5 border-b border-white/[0.07] p-3">
               <button
                 onClick={() => setActiveStageFilter("all")}
-                className={cn("rounded px-2 py-1 text-[10px] font-semibold transition-colors",
+                className={cn("rounded px-2 py-1 text-[11px] font-semibold transition-colors",
                   activeStageFilter === "all" ? "bg-primary/20 text-primary" : "bg-white/[0.05] text-slate-500 hover:text-slate-300")}
               >
                 Semua
@@ -279,7 +279,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                   <button
                     key={s}
                     onClick={() => setActiveStageFilter(s)}
-                    className={cn("rounded px-2 py-1 text-[10px] font-semibold transition-colors",
+                    className={cn("rounded px-2 py-1 text-[11px] font-semibold transition-colors",
                       activeStageFilter === s ? cn(m.bg, m.color, "border", m.border) : "bg-white/[0.05] text-slate-500 hover:text-slate-300")}
                   >
                     {m.label}
@@ -319,9 +319,9 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="text-[12px] font-semibold text-slate-200 leading-snug">{issue.title}</p>
-                            <p className="text-[10px] text-slate-500">{issue.room} · {issue.supervisor} · {issue.date}</p>
+                            <p className="text-[11px] text-slate-500">{issue.room} · {issue.supervisor} · {issue.date}</p>
                             {issue.photo && (
-                              <span className="mt-1 inline-flex items-center gap-1 text-[9px] text-slate-600">
+                              <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-600">
                                 <ImageIcon className="size-2.5" /> Foto terlampir
                               </span>
                             )}
@@ -367,17 +367,17 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                             <p className={cn("text-[12px] font-semibold", m.done ? "text-slate-400" : isCurrent ? "text-slate-100" : "text-slate-600")}>
                               {m.label}
                             </p>
-                            <p className={cn("text-[10px] mt-0.5", meta.color)}>{meta.label}</p>
+                            <p className={cn("text-[11px] mt-0.5", meta.color)}>{meta.label}</p>
                           </div>
                           <span className={cn(
-                            "shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold",
+                            "shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold",
                             m.done ? "bg-emerald-900/50 text-emerald-400" : isCurrent ? "bg-primary/20 text-primary" : "bg-white/[0.05] text-slate-600"
                           )}>
                             {m.done ? "Selesai" : isCurrent ? "Berjalan" : "Mendatang"}
                           </span>
                         </div>
                         <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">{m.description}</p>
-                        <p className="mt-1 text-[10px] text-slate-700">Target: {m.target}</p>
+                        <p className="mt-1 text-[11px] text-slate-700">Target: {m.target}</p>
                         {m.photo && (
                           <div className="mt-2 flex h-16 w-full items-center justify-center rounded-md bg-white/[0.05] border border-white/[0.07]">
                             <ImageIcon className="size-4 text-slate-700" />
@@ -408,7 +408,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                 return (
                   <div key={s} className="flex items-center gap-1">
                     <div className={cn("size-2 rounded-sm", m.bg, "border", m.border)} />
-                    <span className="text-[9px] text-slate-600">{m.label}</span>
+                    <span className="text-[11px] text-slate-600">{m.label}</span>
                   </div>
                 )
               })}
@@ -471,7 +471,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
             >
               <div className="flex items-start justify-between border-b border-white/[0.07] p-4">
                 <div>
-                  <div className={cn("mb-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold",
+                  <div className={cn("mb-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold",
                     selectedIssue.level === "critical" ? "bg-red-950 text-red-400"
                     : selectedIssue.level === "warning" ? "bg-amber-950 text-amber-400"
                     : "bg-blue-950 text-blue-400"
@@ -495,7 +495,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                   <div className="flex h-28 items-center justify-center rounded-lg border border-white/[0.07] bg-white/[0.04]">
                     <div className="text-center">
                       <ImageIcon className="mx-auto size-5 text-slate-700" />
-                      <p className="mt-1 text-[10px] text-slate-700">Foto lapangan terlampir</p>
+                      <p className="mt-1 text-[11px] text-slate-700">Foto lapangan terlampir</p>
                     </div>
                   </div>
                 )}
@@ -506,7 +506,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                   </div>
                   <div>
                     <p className="text-[12px] font-semibold text-slate-200">{selectedIssue.supervisor}</p>
-                    <p className="text-[10px] text-slate-600">Supervisor · {selectedIssue.date}</p>
+                    <p className="text-[11px] text-slate-600">Supervisor · {selectedIssue.date}</p>
                   </div>
                 </div>
 
@@ -567,7 +567,7 @@ export default function DenahView({ projectId }: { projectId?: string }) {
                           className="flex w-full items-center gap-2 rounded-md border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-left hover:bg-white/[0.06] transition-colors"
                         >
                           <div className={cn("flex size-4 shrink-0 items-center justify-center rounded-full", meta.bg)}>
-                            <span className="text-[8px] text-white font-bold">!</span>
+                            <span className="text-[11px] text-white font-bold">!</span>
                           </div>
                           <span className="flex-1 text-[11px] text-slate-300">{issue.title}</span>
                           <ChevronRight className="size-3 text-slate-700" />

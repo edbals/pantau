@@ -137,7 +137,7 @@ export default function UnitDetailPage({ params }: { params: Promise<{ unit_id: 
         </div>
 
         {/* Tahapan */}
-        <h2 className="text-[13px] font-semibold mb-3 uppercase tracking-wider" style={{ color: 'var(--t3)' }}>
+        <h2 className="text-[13px] font-semibold mb-3" style={{ color: 'var(--t3)' }}>
           Tahapan Pekerjaan
         </h2>
 

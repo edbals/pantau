@@ -39,7 +39,6 @@ export default function SpkPage() {
         ) : templates.length === 0 ? (
           <div className="rounded-xl p-12 text-center"
             style={{ background: 'var(--bg-1)', border: '1px dashed var(--border-md)' }}>
-            <div className="text-4xl mb-3">📋</div>
             <p className="font-medium mb-1" style={{ color: 'var(--t2)' }}>Belum ada template SPK</p>
             <p className="text-sm mb-5" style={{ color: 'var(--t3)' }}>
               Buat template atau upload dokumen SPK untuk dianalisis AI
@@ -59,7 +58,7 @@ export default function SpkPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-medium text-[14px]" style={{ color: 'var(--t1)' }}>{t.name}</span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded font-medium uppercase"
+                    <span className="text-[11px] px-1.5 py-0.5 rounded font-medium"
                       style={{ background: 'var(--bg-3)', color: 'var(--t3)' }}>{t.level}</span>
                   </div>
                   <span className="text-[12px]" style={{ color: 'var(--t3)' }}>

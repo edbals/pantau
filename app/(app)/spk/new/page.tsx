@@ -142,7 +142,7 @@ export default function NewSpkPage() {
         <div className="flex-1" />
         <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium cursor-pointer"
           style={{ background: 'var(--bg-3)', color: 'var(--t2)', border: '1px solid var(--border-md)' }}>
-          {synthesizing ? '⏳ Menganalisis...' : '🤖 Analisis Dokumen SPK'}
+          {synthesizing ? 'Menganalisis…' : 'Analisis dokumen SPK'}
           <input type="file" className="hidden" accept=".jpg,.jpeg,.png,.pdf"
             onChange={e => e.target.files?.[0] && handleSynthesize(e.target.files[0])} />
         </label>

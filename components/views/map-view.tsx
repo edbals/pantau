@@ -74,7 +74,7 @@ function ZoneCard({ zone, onClose }: { zone: Zone; onClose: () => void }) {
             <div key={label} className="rounded-lg border border-white/[0.06] bg-white/[0.03] px-2 py-2 text-center">
               <Icon className="mx-auto size-3.5 text-white/30" />
               <p className="mt-1 text-sm font-bold text-white/80">{val}</p>
-              <p className="text-[10px] text-white/30">{label}</p>
+              <p className="text-[11px] text-white/30">{label}</p>
             </div>
           ))}
         </div>
@@ -84,7 +84,7 @@ function ZoneCard({ zone, onClose }: { zone: Zone; onClose: () => void }) {
           <div className="space-y-1.5">
             {zone.workers.map(w => (
               <div key={w.name} className="flex items-center gap-2">
-                <div className="flex size-6 items-center justify-center rounded-full text-[10px] font-bold" style={{ background: "oklch(0.34 0.08 290)", color: "oklch(0.93 0.04 290)" }}>
+                <div className="flex size-6 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: "oklch(0.34 0.08 290)", color: "oklch(0.93 0.04 290)" }}>
                   {w.initials}
                 </div>
                 <span className="text-xs text-white/60">{w.name}</span>
@@ -160,7 +160,7 @@ export default function MapView({ projectId }: { projectId: string }) {
               </div>
             </div>
             {z.issues > 0 && (
-              <span className="mt-1 inline-flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-400">
+              <span className="mt-1 inline-flex items-center gap-0.5 rounded-full bg-red-500/20 px-1.5 py-0.5 text-[11px] font-medium text-red-400">
                 <AlertTriangle className="size-2.5" />
                 {z.issues}
               </span>
@@ -195,7 +195,7 @@ export default function MapView({ projectId }: { projectId: string }) {
             transition={{ duration: 0.15 }}
             className="absolute bottom-4 left-4 rounded-xl border border-white/[0.08] bg-[oklch(0.16_0.015_295)]/90 px-4 py-3 backdrop-blur"
           >
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-white/30">Status Zona</p>
+            <p className="mb-2 text-[11px] font-semibold text-white/30">Status Zona</p>
             <div className="space-y-1.5">
               {(["on-track", "at-risk", "delayed"] as const).map(s => (
                 <div key={s} className="flex items-center gap-2 text-xs">
