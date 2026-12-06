@@ -58,3 +58,7 @@ export function publicUrlFor(key: string): string {
 export function submissionPhotoKey(projectId: string, unitId: string, submissionId: string, photoId: string) {
   return `submissions/${projectId}/${unitId}/${submissionId}/${photoId}.jpg`
 }
+
+export function sitePlanKey(projectId: string, kind: 'original' | 'display', ext: string) {
+  return `site-plans/${projectId}/${kind}/plan-${Date.now()}.${ext}`
+}

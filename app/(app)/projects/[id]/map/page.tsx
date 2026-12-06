@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, useEffect, useCallback, use } from 'react'
+import { useState, useEffect, useCallback, useRef, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { compressImage } from '@/lib/storage/compress'
 import MapCanvas, { CanvasUnit, UnitType, GridRect, Tool } from '@/components/map/MapCanvas'
 import { MousePointer2, Pencil, Grid3x3, Trash2, FolderOpen, Save, Rocket, Loader2 } from 'lucide-react'
 import { mergeDbUnits, DEFAULT_ASPECT } from '@/lib/map/units'
@@ -86,6 +87,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
           ))
         }
         if (j.data.canvas_data?.aspect) setAspect(j.data.canvas_data.aspect)
+        if (j.data.site_plan_signed_url) setBgImageUrl(j.data.site_plan_signed_url)
       }
     })
   }, [id])
@@ -134,23 +136,85 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     }
   }, [id, units, aspect, canvasVersion])
 
-  // Ctrl+S to save
+  // Undo / redo: snapshot the unit list once edits go quiet (so a drag is one step)
+  const history = useRef<{ past: CanvasUnit[][]; future: CanvasUnit[][]; committed: CanvasUnit[]; skip: boolean }>(
+    { past: [], future: [], committed: [], skip: false })
+  useEffect(() => {
+    const h = history.current
+    if (h.skip) { h.skip = false; h.committed = units; return }
+    const t = setTimeout(() => {
+      if (h.committed === units) return
+      h.past = [...h.past.slice(-49), h.committed]
+      h.future = []
+      h.committed = units
+    }, 350)
+    return () => clearTimeout(t)
+  }, [units])
+
+  const undo = useCallback(() => {
+    const h = history.current
+    const prev = h.past.pop()
+    if (!prev) return
+    h.future.push(h.committed)
+    h.skip = true
+    setUnits(prev)
+    setSelectedId(null)
+  }, [])
+  const redo = useCallback(() => {
+    const h = history.current
+    const next = h.future.pop()
+    if (!next) return
+    h.past.push(h.committed)
+    h.skip = true
+    setUnits(next)
+  }, [])
+
+  // Keyboard shortcuts (ignored while typing in a field)
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); save() }
-      if (e.key === 'v') setTool('select')
-      if (e.key === 'r') setTool('draw')
-      if (e.key === 'g') setTool('grid')
-      if (e.key === 'd') setTool('delete')
+      const t = e.target
+      if (t instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
+      const mod = e.metaKey || e.ctrlKey
+      const k = e.key.toLowerCase()
+      if (mod && k === 's') { e.preventDefault(); save(); return }
+      if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return }
+      if (mod && k === 'y') { e.preventDefault(); redo(); return }
+      if (mod && k === 'd' && selectedId) {
+        e.preventDefault()
+        const src = units.find(u => u.id === selectedId)
+        if (!src) return
+        const copy: CanvasUnit = {
+          ...src, id: `dup_${Date.now()}`, db_id: undefined,
+          unit_code: nextCode(src.unit_code, units),
+          x: Math.min(1 - src.width, src.x + src.width + 0.004), y: src.y,
+        }
+        setUnits(prev => [...prev, copy])
+        setSelectedId(copy.id)
+        return
+      }
+      if (mod) return
+      if (k === 'v') setTool('select')
+      if (k === 'r') setTool('draw')
+      if (k === 'g') setTool('grid')
+      if (k === 'x') setTool('delete')
       if (e.key === 'Escape') setSelectedId(null)
-      if (e.key === 'Delete' && selectedId) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
         setUnits(prev => prev.filter(u => u.id !== selectedId))
         setSelectedId(null)
+      }
+      if (selectedId && e.key.startsWith('Arrow')) {
+        e.preventDefault()
+        const step = e.shiftKey ? 0.01 : 0.002
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0
+        setUnits(prev => prev.map(u => u.id === selectedId
+          ? { ...u, x: Math.max(0, Math.min(1 - u.width, u.x + dx)), y: Math.max(0, Math.min(1 - u.height, u.y + dy)) }
+          : u))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [save, selectedId])
+  }, [save, selectedId, units, undo, redo])
 
   async function handleDigitize(file: File) {
     setDigitizing(true)
@@ -166,6 +230,10 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
       img.onload = () => { if (img.naturalWidth && img.naturalHeight) setAspect(img.naturalWidth / img.naturalHeight) }
       img.src = localUrl
     }
+
+    // Keep the site plan: original + compressed display copy go straight to R2.
+    // Best effort and in parallel with the AI call; a failure never blocks drawing.
+    persistSitePlan(file).catch(() => setDetectError(e => e ?? 'Denah belum tersimpan di server (hanya tampil sementara).'))
 
     try {
       const fd = new FormData()
@@ -204,6 +272,28 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
     }
 
     setDigitizing(false)
+  }
+
+  async function persistSitePlan(file: File) {
+    if (!file.type.startsWith('image/')) return
+    const display = await compressImage(file)
+    const pre = await fetch(`/api/v1/projects/${id}/map/site-plan`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ original_type: file.type, original_size: file.size }),
+    })
+    const pj = await pre.json()
+    if (!pre.ok) throw new Error(pj.error?.message ?? 'presign failed')
+    const put = (url: string, body: Blob, type: string) =>
+      fetch(url, { method: 'PUT', headers: { 'Content-Type': type }, body }).then(r => { if (!r.ok) throw new Error('upload failed') })
+    await Promise.all([
+      put(pj.data.original.upload_url, file, file.type),
+      put(pj.data.display.upload_url, display, 'image/jpeg'),
+    ])
+    const done = await fetch(`/api/v1/projects/${id}/map/site-plan`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ display_key: pj.data.display.key }),
+    })
+    if (!done.ok) throw new Error('confirm failed')
   }
 
   function handleGridConfirm() {
@@ -311,7 +401,7 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
             { t: 'select' as Tool, icon: <MousePointer2 className="size-4" />, label: 'Pilih',  tip: 'Pilih & geser (V)' },
             { t: 'draw'   as Tool, icon: <Pencil className="size-4" />, label: 'Gambar', tip: 'Gambar unit (R)' },
             { t: 'grid'   as Tool, icon: <Grid3x3 className="size-4" />, label: 'Grid',   tip: 'Grid blok otomatis (G)' },
-            { t: 'delete' as Tool, icon: <Trash2 className="size-4" />, label: 'Hapus',  tip: 'Hapus unit (D)' },
+            { t: 'delete' as Tool, icon: <Trash2 className="size-4" />, label: 'Hapus',  tip: 'Hapus unit (X)' },
           ]).map(({ t, icon, label, tip }) => (
             <button key={t} onClick={() => setTool(t)} title={tip}
               className="w-14 flex flex-col items-center gap-0.5 py-1.5 rounded-lg transition-all"
@@ -695,4 +785,15 @@ export default function MapPage({ params }: { params: Promise<{ id: string }> })
       </div>
     </div>
   )
+}
+
+/** "A-07" -> next unused "A-08" (keeps the prefix and zero padding). */
+function nextCode(code: string, units: CanvasUnit[]) {
+  const m = code.match(/^(.*?)(\d+)$/)
+  const used = new Set(units.map(u => u.unit_code))
+  if (!m) { let i = 2; while (used.has(`${code}-${i}`)) i++; return `${code}-${i}` }
+  let n = parseInt(m[2], 10) + 1
+  const pad = m[2].length
+  while (used.has(`${m[1]}${String(n).padStart(pad, '0')}`)) n++
+  return `${m[1]}${String(n).padStart(pad, '0')}`
 }

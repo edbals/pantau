@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireAuth, requireRole } from '@/lib/api/auth'
 import { ok, err } from '@/lib/api/response'
+import { presignRead, r2Configured } from '@/lib/storage/r2'
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireAuth()
@@ -16,7 +17,13 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ id: st
     .single()
 
   if (error || !data) return err('Project not found', 404)
-  return ok(data)
+  // Site plan images live in R2 under a private key; hand out a short-lived read URL.
+  let site_plan_signed_url: string | null = null
+  const key = data.site_plan_image_url
+  if (key && key.startsWith('site-plans/') && r2Configured()) {
+    site_plan_signed_url = await presignRead(key, 60 * 60).catch(() => null)
+  }
+  return ok({ ...data, site_plan_signed_url })
 }
 
 const PROJECT_STATUSES = new Set(['setup', 'active', 'on_hold', 'completed', 'archived'])

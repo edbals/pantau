@@ -119,7 +119,7 @@ Return ONLY this JSON, no markdown:
       "type": "house",
       "label_detected": "F1",
       "suggested_code": "F-01",
-      "coordinates": { "x": 0.05, "y": 0.10, "width": 0.025, "height": 0.04 },
+      "box_2d": [100, 50, 140, 75],
       "confidence": 0.9
     }
   ]
@@ -128,7 +128,7 @@ Return ONLY this JSON, no markdown:
 Rules:
 - type: "house" for individual lots, "road" for jalan, "common_area" for taman/FASOS/FASUM
 - Include ALL visible lots — do not skip small or densely packed ones
-- x,y = top-left corner of the lot, coordinates normalized 0–1 to FULL image
+- box_2d = [ymin, xmin, ymax, xmax], integers on a 0–1000 scale relative to the FULL image (0,0 = top-left)
 - Lot boxes should be small and tight — do not draw one large box over a whole block`
 
   const body = {
@@ -165,12 +165,39 @@ Rules:
   const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim()
   try {
     const parsed = JSON.parse(cleaned)
-    const units: DetectedUnit[] = Array.isArray(parsed.detected_units) ? parsed.detected_units : []
+    const units: DetectedUnit[] = (Array.isArray(parsed.detected_units) ? parsed.detected_units : [])
+      .map(normalizeUnit)
+      .filter((u: DetectedUnit | null): u is DetectedUnit => u !== null)
     console.log(`[Digitize:${desc}] Detected ${units.length} units`)
     return units
   } catch {
     console.error(`[Digitize:${desc}] JSON parse failed:`, cleaned.slice(0, 200))
     return []
+  }
+}
+
+// Gemini's native box format is [ymin, xmin, ymax, xmax] on a 0-1000 grid, which it
+// localises far more accurately than free-form x/y/width/height floats.
+// Older-style `coordinates` are still accepted as a fallback.
+function normalizeUnit(raw: Record<string, unknown>): DetectedUnit | null {
+  const clamp = (n: number) => Math.max(0, Math.min(1, n))
+  let coords: DetectedUnit['coordinates'] | null = null
+  const box = raw.box_2d
+  if (Array.isArray(box) && box.length === 4 && box.every(n => typeof n === 'number')) {
+    const [ymin, xmin, ymax, xmax] = (box as number[]).map(n => clamp(n / 1000))
+    coords = { x: xmin, y: ymin, width: xmax - xmin, height: ymax - ymin }
+  } else if (raw.coordinates && typeof raw.coordinates === 'object') {
+    const c = raw.coordinates as DetectedUnit['coordinates']
+    coords = { x: clamp(c.x), y: clamp(c.y), width: clamp(c.width), height: clamp(c.height) }
+  }
+  if (!coords || coords.width <= 0 || coords.height <= 0) return null
+  return {
+    temp_id: String(raw.temp_id ?? ''),
+    type: typeof raw.type === 'string' ? raw.type : 'house',
+    label_detected: typeof raw.label_detected === 'string' ? raw.label_detected : null,
+    suggested_code: typeof raw.suggested_code === 'string' ? raw.suggested_code : null,
+    coordinates: coords,
+    confidence: typeof raw.confidence === 'number' ? raw.confidence : 0.5,
   }
 }
 
