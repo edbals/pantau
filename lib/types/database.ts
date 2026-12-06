@@ -64,6 +64,7 @@ export interface Project {
   status: ProjectStatus
   site_plan_image_url: string | null
   canvas_data: unknown | null
+  canvas_version: number
   go_live_at: string | null
   created_at: string
   updated_at: string

@@ -11,7 +11,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ unit_i
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('units')
-    .select('*, submissions(id, stage_number, review_decision, submitted_at, notes, subtasks_checked)')
+    .select('*, submissions(id, stage_number, review_decision, review_reason, submitted_at, notes, subtasks_checked, flag_reason, flagged_at)')
     .eq('id', unit_id)
     .single()
 

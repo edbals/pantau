@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { requireAuth } from '@/lib/api/auth'
+import { createClient } from '@/lib/supabase/server'
+import { requireAuth, requireRole } from '@/lib/api/auth'
 import { ok, err } from '@/lib/api/response'
 
 // Verified models against live API 2026-06-07
@@ -9,6 +10,9 @@ const MODELS = [
   'gemini-2.0-flash-001',
   'gemini-2.0-flash-lite',
 ]
+
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/heic', 'image/webp'])
 
 interface DetectedUnit {
   temp_id: string
@@ -22,15 +26,29 @@ interface DetectedUnit {
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireAuth()
   if ('error' in ctx) return err(ctx.error, ctx.status)
+  if (!requireRole(ctx, ['owner', 'project_manager'])) return err('Forbidden', 403)
+
+  const { id } = await params
+  const supabase = await createClient()
+  const { data: visible } = await supabase.from('projects').select('id').eq('id', id).maybeSingle()
+  if (!visible) return err('Project not found', 404)
 
   const apiKey = process.env.GOOGLE_GEMINI_API_KEY
   if (!apiKey) {
     return ok({ detected_units: generateStubLayout(), overall_confidence: 0, stub: true })
   }
 
-  const formData = await request.formData()
-  const image = formData.get('image') as File | null
-  if (!image) return err('image is required', 400)
+  let formData: FormData
+  try {
+    formData = await request.formData()
+  } catch {
+    return err('Invalid form data', 400)
+  }
+  const image = formData.get('image')
+  if (!(image instanceof File)) return err('image is required', 400)
+  if (image.size === 0) return err('image is empty', 400)
+  if (image.size > MAX_IMAGE_BYTES) return err('Image too large (max 20MB)', 413)
+  if (!ALLOWED_IMAGE_TYPES.has(image.type)) return err('Unsupported file type. Use JPG, PNG or HEIC.', 415)
 
   const bytes = await image.arrayBuffer()
   const base64 = Buffer.from(bytes).toString('base64')
@@ -101,7 +119,7 @@ Return ONLY this JSON, no markdown:
       "type": "house",
       "label_detected": "F1",
       "suggested_code": "F-01",
-      "coordinates": { "x": 0.05, "y": 0.10, "width": 0.025, "height": 0.04 },
+      "box_2d": [100, 50, 140, 75],
       "confidence": 0.9
     }
   ]
@@ -110,7 +128,7 @@ Return ONLY this JSON, no markdown:
 Rules:
 - type: "house" for individual lots, "road" for jalan, "common_area" for taman/FASOS/FASUM
 - Include ALL visible lots — do not skip small or densely packed ones
-- x,y = top-left corner of the lot, coordinates normalized 0–1 to FULL image
+- box_2d = [ymin, xmin, ymax, xmax], integers on a 0–1000 scale relative to the FULL image (0,0 = top-left)
 - Lot boxes should be small and tight — do not draw one large box over a whole block`
 
   const body = {
@@ -147,12 +165,39 @@ Rules:
   const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim()
   try {
     const parsed = JSON.parse(cleaned)
-    const units: DetectedUnit[] = Array.isArray(parsed.detected_units) ? parsed.detected_units : []
+    const units: DetectedUnit[] = (Array.isArray(parsed.detected_units) ? parsed.detected_units : [])
+      .map(normalizeUnit)
+      .filter((u: DetectedUnit | null): u is DetectedUnit => u !== null)
     console.log(`[Digitize:${desc}] Detected ${units.length} units`)
     return units
   } catch {
     console.error(`[Digitize:${desc}] JSON parse failed:`, cleaned.slice(0, 200))
     return []
+  }
+}
+
+// Gemini's native box format is [ymin, xmin, ymax, xmax] on a 0-1000 grid, which it
+// localises far more accurately than free-form x/y/width/height floats.
+// Older-style `coordinates` are still accepted as a fallback.
+function normalizeUnit(raw: Record<string, unknown>): DetectedUnit | null {
+  const clamp = (n: number) => Math.max(0, Math.min(1, n))
+  let coords: DetectedUnit['coordinates'] | null = null
+  const box = raw.box_2d
+  if (Array.isArray(box) && box.length === 4 && box.every(n => typeof n === 'number')) {
+    const [ymin, xmin, ymax, xmax] = (box as number[]).map(n => clamp(n / 1000))
+    coords = { x: xmin, y: ymin, width: xmax - xmin, height: ymax - ymin }
+  } else if (raw.coordinates && typeof raw.coordinates === 'object') {
+    const c = raw.coordinates as DetectedUnit['coordinates']
+    coords = { x: clamp(c.x), y: clamp(c.y), width: clamp(c.width), height: clamp(c.height) }
+  }
+  if (!coords || coords.width <= 0 || coords.height <= 0) return null
+  return {
+    temp_id: String(raw.temp_id ?? ''),
+    type: typeof raw.type === 'string' ? raw.type : 'house',
+    label_detected: typeof raw.label_detected === 'string' ? raw.label_detected : null,
+    suggested_code: typeof raw.suggested_code === 'string' ? raw.suggested_code : null,
+    coordinates: coords,
+    confidence: typeof raw.confidence === 'number' ? raw.confidence : 0.5,
   }
 }
 
